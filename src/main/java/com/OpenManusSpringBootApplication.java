@@ -14,9 +14,8 @@
  * limitations under the License.
  */
 
-package com.alibaba.cloud.ai.manus;
+package com;
 
-import com.microsoft.playwright.Playwright;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.domain.EntityScan;
@@ -29,13 +28,13 @@ import java.io.IOException;
 @SpringBootApplication
 @EnableScheduling
 @EnableJpaRepositories(basePackages = { "com.alibaba.cloud.ai.manus" })
-@EntityScan(basePackages = { "com.alibaba.cloud.ai.manus" })
-@ComponentScan(basePackages = { "com.alibaba.cloud.ai.manus" })
+@EntityScan(basePackages = { "com.alibaba.cloud.ai.manus", "com.br.aurora" })
+@ComponentScan(basePackages = { "com.alibaba.cloud.ai.manus", "com.br.aurora" })
 public class OpenManusSpringBootApplication {
 
 	public static void main(String[] args) throws IOException, InterruptedException {
 		if (args != null && args.length >= 1 && args[0].equals("playwright-init")) {
-			Playwright.create();
+//			Playwright.create();
 			System.out.println("Playwright init finished");
 			System.exit(0);
 		}

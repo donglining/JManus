@@ -22,6 +22,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
+import com.alibaba.cloud.ai.manus.event.JmanusEventPublisher;
+import com.alibaba.cloud.ai.manus.tool.*;
 import org.apache.hc.client5.http.classic.HttpClient;
 import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
@@ -60,12 +62,6 @@ import com.alibaba.cloud.ai.manus.planning.service.IPlanCreator;
 import com.alibaba.cloud.ai.manus.planning.service.DynamicAgentPlanCreator;
 import com.alibaba.cloud.ai.manus.prompt.service.PromptService;
 import com.alibaba.cloud.ai.manus.recorder.service.PlanExecutionRecorder;
-import com.alibaba.cloud.ai.manus.tool.FormInputTool;
-import com.alibaba.cloud.ai.manus.tool.PlanningTool;
-import com.alibaba.cloud.ai.manus.tool.PlanningToolInterface;
-import com.alibaba.cloud.ai.manus.tool.DynamicAgentPlanningTool;
-import com.alibaba.cloud.ai.manus.tool.TerminateTool;
-import com.alibaba.cloud.ai.manus.tool.ToolCallBiFunctionDef;
 import com.alibaba.cloud.ai.manus.tool.bash.Bash;
 import com.alibaba.cloud.ai.manus.tool.browser.BrowserUseTool;
 import com.alibaba.cloud.ai.manus.tool.browser.ChromeDriverService;
@@ -80,7 +76,6 @@ import com.alibaba.cloud.ai.manus.tool.mapreduce.FinalizeTool;
 import com.alibaba.cloud.ai.manus.tool.mapreduce.MapOutputTool;
 import com.alibaba.cloud.ai.manus.tool.mapreduce.MapReduceSharedStateManager;
 import com.alibaba.cloud.ai.manus.tool.mapreduce.ReduceOperationTool;
-import com.alibaba.cloud.ai.manus.tool.tableProcessor.TableProcessorTool;
 import com.alibaba.cloud.ai.manus.tool.tableProcessor.TableProcessingService;
 import com.alibaba.cloud.ai.manus.tool.textOperator.TextFileOperator;
 import com.alibaba.cloud.ai.manus.tool.textOperator.TextFileService;
@@ -153,6 +148,9 @@ public class PlanningFactory implements IPlanningFactory {
 
 	@Autowired
 	private PptGeneratorOperator pptGeneratorOperator;
+
+	@Autowired
+    private JmanusEventPublisher jmanusEventPublisher;
 
 	@Value("${agent.init}")
 	private Boolean agentInit = true;
@@ -261,6 +259,7 @@ public class PlanningFactory implements IPlanningFactory {
 			// toolDefinitions.add(new GoogleSearch());
 			// toolDefinitions.add(new PythonExecute());
 			toolDefinitions.add(new FormInputTool(objectMapper));
+			toolDefinitions.add(new UserFormTool(objectMapper,jmanusEventPublisher));
 			if (infiniteContextEnabled) {
 				toolDefinitions.add(new DataSplitTool(planId, manusProperties, sharedStateManager,
 						unifiedDirectoryManager, objectMapper, tableProcessingService));

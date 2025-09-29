@@ -15,6 +15,8 @@
  */
 package com.alibaba.cloud.ai.manus.runtime.service;
 
+import com.alibaba.cloud.ai.manus.event.JmanusEventPublisher;
+import com.alibaba.cloud.ai.manus.event.PlanExecutionEvent;
 import com.alibaba.cloud.ai.manus.planning.service.IPlanCreator;
 import com.alibaba.cloud.ai.manus.planning.service.PlanFinalizer;
 import com.alibaba.cloud.ai.manus.runtime.entity.vo.ExecutionContext;
@@ -48,6 +50,9 @@ public class PlanningCoordinator {
 	private final PlanFinalizer planFinalizer;
 
 	private final MemoryService memoryService;
+
+	@Autowired
+	private JmanusEventPublisher jmanusEventPublisher;
 
 	// TODO shenxun : this should be removed
 	@Autowired
@@ -127,6 +132,7 @@ public class PlanningCoordinator {
 			return executionFuture.thenCompose(result -> {
 				try {
 					PlanExecutionResult processedResult = planFinalizer.handlePostExecution(context, result);
+					jmanusEventPublisher.publish(new PlanExecutionEvent(processedResult));
 					return CompletableFuture.completedFuture(processedResult);
 				}
 				catch (Exception e) {
@@ -210,6 +216,7 @@ public class PlanningCoordinator {
 			return executionFuture.thenCompose(result -> {
 				try {
 					PlanExecutionResult processedResult = planFinalizer.handlePostExecution(context, result);
+					jmanusEventPublisher.publish(new PlanExecutionEvent(processedResult));
 					return CompletableFuture.completedFuture(processedResult);
 				}
 				catch (Exception e) {

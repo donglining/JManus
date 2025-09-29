@@ -16,6 +16,8 @@
 package com.alibaba.cloud.ai.manus.exception.handler;
 
 import com.alibaba.cloud.ai.manus.exception.PlanException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -26,7 +28,7 @@ import org.springframework.web.reactive.result.method.annotation.ResponseEntityE
  */
 @ControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
-
+	Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 	/**
 	 * Handle plan exceptions
 	 */
@@ -40,6 +42,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	 */
 	@ExceptionHandler(Exception.class)
 	public ResponseEntity handleGlobalException(Exception ex) {
+		log.error("Uncaught exception: ", ex);
 		return ResponseEntity.internalServerError().body(ex.getMessage());
 	}
 
