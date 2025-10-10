@@ -1,4 +1,4 @@
-package com.br.aurora.sse.endpoint;
+package com.br.proxy.sse.endpoint;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -13,10 +13,10 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.alibaba.cloud.ai.manus.tool.UserInteractionTool;
-import com.br.aurora.common.vo.ResponseCallTool;
-import com.br.aurora.common.vo.ResponseData;
-import com.br.aurora.common.vo.ResponseMessage;
-import com.br.aurora.sse.service.SseService;
+import com.br.common.vo.ResponseCallTool;
+import com.br.common.vo.ResponseMessage;
+import com.br.proxy.sse.service.SseService;
+import com.br.proxy.sse.vo.ResponseData;
 
 @RestController
 @RequestMapping("/api/v1")

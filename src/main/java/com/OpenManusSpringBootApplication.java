@@ -28,8 +28,8 @@ import java.io.IOException;
 @SpringBootApplication
 @EnableScheduling
 @EnableJpaRepositories(basePackages = { "com.alibaba.cloud.ai.manus" })
-@EntityScan(basePackages = { "com.alibaba.cloud.ai.manus", "com.br.aurora" })
-@ComponentScan(basePackages = { "com.alibaba.cloud.ai.manus", "com.br.aurora" })
+@EntityScan(basePackages = { "com.alibaba.cloud.ai.manus", "com.br.aurora", "com.br.common" , "com.br.proxy"})
+@ComponentScan(basePackages = { "com.alibaba.cloud.ai.manus", "com.br.aurora", "com.br.common" , "com.br.proxy"})
 public class OpenManusSpringBootApplication {
 
 	public static void main(String[] args) throws IOException, InterruptedException {

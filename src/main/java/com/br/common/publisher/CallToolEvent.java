@@ -1,4 +1,4 @@
-package com.br.aurora.common.publisher;
+package com.br.common.publisher;
 
 
 import org.springframework.context.ApplicationEvent;

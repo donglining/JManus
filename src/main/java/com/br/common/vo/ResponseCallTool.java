@@ -1,4 +1,4 @@
-package com.br.aurora.common.vo;
+package com.br.common.vo;
 
 import java.util.Map;
 

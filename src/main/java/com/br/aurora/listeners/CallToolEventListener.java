@@ -4,10 +4,10 @@ import org.springframework.context.ApplicationListener;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import com.br.aurora.common.publisher.CallToolEvent;
-import com.br.aurora.common.vo.ResponseCallTool;
-import com.br.aurora.common.vo.ResponseData;
-import com.br.aurora.sse.service.SseService;
+import com.br.common.publisher.CallToolEvent;
+import com.br.common.vo.ResponseCallTool;
+import com.br.proxy.sse.service.SseService;
+import com.br.proxy.sse.vo.ResponseData;
 
 @Component
 public class CallToolEventListener implements ApplicationListener<CallToolEvent<ResponseCallTool>> {

@@ -1,5 +1,7 @@
-package com.br.aurora.common.vo;
+package com.br.proxy.sse.vo;
 
+import com.br.common.vo.ResponseCallTool;
+import com.br.common.vo.ResponseMessage;
 
 public class ResponseData<T> {
     static final String TYPE_CALL_TOOL = "callTool";

@@ -10,6 +10,8 @@ import com.alibaba.cloud.ai.manus.runtime.service.PlanIdDispatcher;
 import com.alibaba.cloud.ai.manus.runtime.service.PlanningCoordinator;
 import com.alibaba.cloud.ai.manus.workspace.conversation.entity.vo.Memory;
 import com.alibaba.cloud.ai.manus.workspace.conversation.service.MemoryService;
+import com.br.common.vo.ResponseMessage;
+import com.br.proxy.sse.service.SseService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.slf4j.Logger;
@@ -45,13 +47,14 @@ public class ChatController {
     private PlanningCoordinator planningCoordinator;
     @Autowired
     private ObjectMapper objectMapper;
-
+    @Autowired
+    private SseService sseService;
 
     @PostMapping("/chat")
     @CrossOrigin(origins = "*")
     public ResponseEntity<Map<String, Object>> handleChat(@RequestParam String sessionId, @RequestBody String message) {
         String planTemplateId = "default-plan-id-001000222";
-
+        sseService.broadcast(ResponseMessage.text(sseService.generateId(), "user", message));
         try {
             String conversationId = memoryService.generateConversationId();
 

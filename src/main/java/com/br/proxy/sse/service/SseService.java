@@ -1,4 +1,4 @@
-package com.br.aurora.sse.service;
+package com.br.proxy.sse.service;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,8 +11,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import com.br.aurora.common.vo.ResponseData;
-import com.br.aurora.common.vo.ResponseMessage;
+import com.br.common.vo.ResponseMessage;
+import com.br.proxy.sse.vo.ResponseData;
 
 import cn.hutool.core.util.StrUtil;
 

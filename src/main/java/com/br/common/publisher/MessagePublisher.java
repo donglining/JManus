@@ -1,18 +1,17 @@
-package com.br.aurora.common.publisher;
+package com.br.common.publisher;
 
-import com.br.aurora.common.vo.ResponseCallTool;
-import com.br.aurora.common.vo.ResponseData;
-import com.br.aurora.common.vo.ResponseMessage;
+import com.br.common.vo.ResponseCallTool;
+import com.br.common.vo.ResponseMessage;
+import com.br.proxy.sse.service.SseService;
+import com.br.proxy.sse.vo.ResponseData;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
-import com.br.aurora.sse.service.SseService;
-
 @Component
 public class MessagePublisher {
-
+    
     @Autowired
     private ApplicationEventPublisher applicationEventPublisher;
 

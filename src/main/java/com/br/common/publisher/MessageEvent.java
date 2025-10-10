@@ -1,6 +1,6 @@
-package com.br.aurora.common.publisher;
+package com.br.common.publisher;
 
-import com.br.aurora.common.vo.ResponseMessage;
+import com.br.common.vo.ResponseMessage;
 
 public class MessageEvent<T extends ResponseMessage> {
 

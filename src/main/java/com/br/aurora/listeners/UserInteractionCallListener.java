@@ -13,8 +13,8 @@ import com.alibaba.cloud.ai.manus.event.JmanusListener;
 import com.alibaba.cloud.ai.manus.event.UserInteractionCallEvent;
 import com.alibaba.cloud.ai.manus.tool.UserInteractionTool;
 import com.alibaba.cloud.ai.manus.tool.UserInteractionTool.UserInteractionInput;
-import com.br.aurora.common.publisher.MessagePublisher;
-import com.br.aurora.common.vo.ResponseCallTool;
+import com.br.common.publisher.MessagePublisher;
+import com.br.common.vo.ResponseCallTool;
 
 @Component
 public class UserInteractionCallListener implements JmanusListener<UserInteractionCallEvent> {

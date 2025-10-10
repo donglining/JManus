@@ -11,8 +11,8 @@ import org.springframework.stereotype.Component;
 import com.alibaba.cloud.ai.manus.event.JmanusListener;
 import com.alibaba.cloud.ai.manus.event.FormToolCallEvent;
 import com.alibaba.cloud.ai.manus.tool.FormInputTool;
-import com.br.aurora.common.publisher.MessagePublisher;
-import com.br.aurora.common.vo.ResponseCallTool;
+import com.br.common.publisher.MessagePublisher;
+import com.br.common.vo.ResponseCallTool;
 
 @Component
 public class FormToolCallListener implements JmanusListener<FormToolCallEvent> {
