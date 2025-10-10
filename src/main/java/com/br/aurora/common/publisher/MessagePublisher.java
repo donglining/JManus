@@ -22,7 +22,7 @@ public class MessagePublisher {
     public void publishResponseMessage(String message) {
         ResponseMessage responseMessage = ResponseMessage.textAssistant(message);
         sseService.broadcast(responseMessage);
-        applicationEventPublisher.publishEvent(responseMessage);
+        applicationEventPublisher.publishEvent(new MessageEvent<>(responseMessage));
     }
 
     public void publishCallUserForm(ResponseCallTool callTool) {

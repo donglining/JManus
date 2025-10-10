@@ -16,7 +16,7 @@
 package com.alibaba.cloud.ai.manus.tool;
 
 import com.alibaba.cloud.ai.manus.event.JmanusEventPublisher;
-import com.alibaba.cloud.ai.manus.event.UserFormCallEvent;
+import com.alibaba.cloud.ai.manus.event.UserInteractionCallEvent;
 import com.alibaba.cloud.ai.manus.tool.code.ToolExecuteResult;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -29,14 +29,14 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 /**
- * LLM form input tool: supports multiple input items with labels and descriptions.
+ * LLM 用户交互工具: 支持与用户进行复杂交互.
  */
-public class UserFormTool extends AbstractBaseTool<UserFormTool.UserFormInput> {
+public class UserInteractionTool extends AbstractBaseTool<UserInteractionTool.UserInteractionInput> {
 
 	private final ObjectMapper objectMapper;
 	private final JmanusEventPublisher jmanusEventPublisher;
-	public static CompletableFuture<Object> future;
-	private static final Logger log = LoggerFactory.getLogger(UserFormTool.class);
+	public static CompletableFuture<Object> resultFuture;
+	private static final Logger log = LoggerFactory.getLogger(UserInteractionTool.class);
 
 	private String getToolParameters() {
 		return """
@@ -73,7 +73,7 @@ public class UserFormTool extends AbstractBaseTool<UserFormTool.UserFormInput> {
 
 	private String getToolDescription() {
 		return """
-				通过用户表单的唯一标识，调用表单工具，收集用户输入的参数。
+				通过用户表单的唯一标识，调用用户交互工具，与用户进行复杂交互。
 				""";
 	}
 
@@ -102,10 +102,13 @@ public class UserFormTool extends AbstractBaseTool<UserFormTool.UserFormInput> {
 			}
 			""";
 
-	public static final String name = "user_form";
+	public static final String name = "sys_user_interaction";
 
 	private static final String LEGACY_DESCRIPTION = """
-			通过用户表单的唯一标识，调用表单工具，收集用户输入的参数。	
+			通过用户表单的唯一标识，调用用户交互工具，与用户进行复杂交互。
+			支持的表单：
+			1. 请假申请单 ，formId: ui-leave-form-tool
+			2. 报销申请单 ，formId: ui-expense-form-tool
 			""";
 
 	public OpenAiApi.FunctionTool getToolDefinition() {
@@ -123,7 +126,7 @@ public class UserFormTool extends AbstractBaseTool<UserFormTool.UserFormInput> {
 	}
 
 	/**
-	 * Form input item containing label and corresponding value.
+	 * 用户交互参数项: 包含名称和值.
 	 */
 	public static class ParameterItem {
 
@@ -159,9 +162,9 @@ public class UserFormTool extends AbstractBaseTool<UserFormTool.UserFormInput> {
 	}
 
 	/**
-	 * User-submitted form data containing list of input items and description.
+	 * 用户交互数据: 包含参数列表和描述.
 	 */
-	public static class UserFormInput {
+	public static class UserInteractionInput {
 
 		private List<ParameterItem> parameters;
 
@@ -169,15 +172,15 @@ public class UserFormTool extends AbstractBaseTool<UserFormTool.UserFormInput> {
 
 		private String formId;
 
-		public UserFormInput() {
+		public UserInteractionInput() {
 		}
 
-		public UserFormInput(List<ParameterItem> parameters, String description) {
+		public UserInteractionInput(List<ParameterItem> parameters, String description) {
 			this.parameters = parameters;
 			this.description = description;
 		}
 
-		public UserFormInput(List<ParameterItem> parameters, String description, String formId) {
+		public UserInteractionInput(List<ParameterItem> parameters, String description, String formId) {
 			this.parameters = parameters;
 			this.description = description;
 			this.formId = formId;
@@ -209,7 +212,7 @@ public class UserFormTool extends AbstractBaseTool<UserFormTool.UserFormInput> {
 
 	}
 
-	public UserFormTool(ObjectMapper objectMapper, JmanusEventPublisher jmanusEventPublisher) {
+	public UserInteractionTool(ObjectMapper objectMapper, JmanusEventPublisher jmanusEventPublisher) {
 		this.jmanusEventPublisher = jmanusEventPublisher;
 		this.objectMapper = objectMapper;
 	}
@@ -223,7 +226,7 @@ public class UserFormTool extends AbstractBaseTool<UserFormTool.UserFormInput> {
 	private InputState inputState = InputState.INPUT_RECEIVED; // Default state
 
 	// LLM and its current values
-	private UserFormInput currentUserFormInput;
+	private UserInteractionInput currentUserInteractionInput;
 
 	public InputState getInputState() {
 		return inputState;
@@ -234,14 +237,14 @@ public class UserFormTool extends AbstractBaseTool<UserFormTool.UserFormInput> {
 	}
 
 	@Override
-	public ToolExecuteResult run(UserFormInput userFormInput) {
-		log.info("UserFormInput input: {}", userFormInput);
+	public ToolExecuteResult run(UserInteractionInput userInteractionInput) {
+		log.info("UserInteractionTool input: {}", userInteractionInput);
 
-		this.currentUserFormInput = userFormInput;
+		this.currentUserInteractionInput = userInteractionInput;
 		// Initialize values to empty string if null, to ensure they are present for
 		// form binding
-		if (this.currentUserFormInput != null && this.currentUserFormInput.getParameters() != null) {
-			for (ParameterItem item : this.currentUserFormInput.getParameters()) {
+		if (this.currentUserInteractionInput != null && this.currentUserInteractionInput.getParameters() != null) {
+			for (ParameterItem item : this.currentUserInteractionInput.getParameters()) {
 				if (item.getValue() == null) {
 					item.setValue(""); // Initialize with empty string
 				}
@@ -250,12 +253,12 @@ public class UserFormTool extends AbstractBaseTool<UserFormTool.UserFormInput> {
 
 		setInputState(InputState.AWAITING_USER_INPUT);
 		
-		jmanusEventPublisher.publish(new UserFormCallEvent(userFormInput));
+		jmanusEventPublisher.publish(new UserInteractionCallEvent(userInteractionInput));
 		
-		this.future = new CompletableFuture<Object>();
+		resultFuture = new CompletableFuture<Object>();
 		// Return form definition as a structured result
 		try {
-			Object result = future.get(60, TimeUnit.SECONDS);
+			Object result = resultFuture.get(60, TimeUnit.SECONDS);
 			String formJson = objectMapper.writeValueAsString(result);
 			return new ToolExecuteResult(formJson);
 		}
@@ -266,13 +269,13 @@ public class UserFormTool extends AbstractBaseTool<UserFormTool.UserFormInput> {
 	}
 
 	/**
-	 * Get the latest form structure defined by LLM (including description and input item
+	 * Get the latest user interaction structure defined by LLM (including description and input item
 	 * labels and current values). This form structure will be used to present to users in
 	 * the frontend.
 	 * @return latest UserFormInput object, or null if not yet defined.
 	 */
-	public UserFormInput getLatestUserFormInput() {
-		return this.currentUserFormInput;
+	public UserInteractionInput getLatestUserInteractionInput() {
+		return this.currentUserInteractionInput;
 	}
 	public void markUserInputReceived() {
 		setInputState(InputState.INPUT_RECEIVED);
@@ -280,9 +283,9 @@ public class UserFormTool extends AbstractBaseTool<UserFormTool.UserFormInput> {
 
 	public void handleInputTimeout() {
 		log.warn("Input timeout occurred. No input received from the user for form: {}",
-				this.currentUserFormInput != null ? this.currentUserFormInput.getDescription() : "N/A");
+				this.currentUserInteractionInput != null ? this.currentUserInteractionInput.getDescription() : "N/A");
 		setInputState(InputState.INPUT_TIMEOUT);
-		this.currentUserFormInput = null; // Clear form definition on timeout
+		this.currentUserInteractionInput = null; // Clear form definition on timeout
 	}
 
 	@Override
@@ -301,8 +304,8 @@ public class UserFormTool extends AbstractBaseTool<UserFormTool.UserFormInput> {
 	}
 
 	@Override
-	public Class<UserFormInput> getInputType() {
-		return UserFormInput.class;
+	public Class<UserInteractionInput> getInputType() {
+		return UserInteractionInput.class;
 	}
 
 	@Override
@@ -326,21 +329,21 @@ public class UserFormTool extends AbstractBaseTool<UserFormTool.UserFormInput> {
 	 */
 	@Override
 	public String getCurrentToolStateString() {
-		if (currentUserFormInput == null) {
-			return String.format("FormInputTool Status: No form defined. Current input state: %s",
+		if (currentUserInteractionInput == null) {
+			return String.format("UserInteractionTool Status: No form defined. Current input state: %s",
 					inputState.toString());
 		}
 		try {
-			StringBuilder stateBuilder = new StringBuilder("FormInputTool Status:\n");
+			StringBuilder stateBuilder = new StringBuilder("UserInteractionTool Status:\n");
 			stateBuilder
-				.append(String.format("Description: %s\nInput Items: %s\n", currentUserFormInput.getDescription(),
-						objectMapper.writeValueAsString(currentUserFormInput.getParameters())));
+				.append(String.format("Description: %s\nInput Items: %s\n", currentUserInteractionInput.getDescription(),
+						objectMapper.writeValueAsString(currentUserInteractionInput.getParameters())));
 			stateBuilder.append(String.format("Current input state: %s\n", inputState.toString()));
 			return stateBuilder.toString();
 		}
 		catch (JsonProcessingException e) {
-			log.error("Error serializing currentFormDefinition for state string", e);
-			return String.format("FormInputTool Status: Error serializing input items. Current input state: %s",
+			log.error("Error serializing currentUserInteractionInput for state string", e);
+			return String.format("UserInteractionTool Status: Error serializing input items. Current input state: %s",
 					inputState.toString());
 		}
 	}

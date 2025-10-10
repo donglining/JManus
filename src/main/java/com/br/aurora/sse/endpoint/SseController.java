@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import com.alibaba.cloud.ai.manus.tool.UserFormTool;
+import com.alibaba.cloud.ai.manus.tool.UserInteractionTool;
 import com.br.aurora.common.vo.ResponseCallTool;
 import com.br.aurora.common.vo.ResponseData;
 import com.br.aurora.common.vo.ResponseMessage;
@@ -53,8 +53,8 @@ public class SseController {
     @PostMapping("/callToolResult")
     @CrossOrigin(origins = "*")
     public void callToolResult(@RequestBody String result) {
-        if (UserFormTool.future != null) {
-            UserFormTool.future.complete(result);
+        if (UserInteractionTool.resultFuture != null) {
+            UserInteractionTool.resultFuture.complete(result);
         }
         sseService.broadcast(ResponseMessage.text(sseService.generateId(), "assistant", "调用工具完成"));
     }

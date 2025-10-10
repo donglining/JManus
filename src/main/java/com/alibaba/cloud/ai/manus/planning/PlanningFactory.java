@@ -258,8 +258,8 @@ public class PlanningFactory implements IPlanningFactory {
 			// toolDefinitions.add(new FileMergeTool(unifiedDirectoryManager));
 			// toolDefinitions.add(new GoogleSearch());
 			// toolDefinitions.add(new PythonExecute());
-			toolDefinitions.add(new FormInputTool(objectMapper));
-			toolDefinitions.add(new UserFormTool(objectMapper,jmanusEventPublisher));
+			toolDefinitions.add(new FormInputTool(objectMapper,jmanusEventPublisher));
+			toolDefinitions.add(new UserInteractionTool(objectMapper,jmanusEventPublisher));
 			if (infiniteContextEnabled) {
 				toolDefinitions.add(new DataSplitTool(planId, manusProperties, sharedStateManager,
 						unifiedDirectoryManager, objectMapper, tableProcessingService));

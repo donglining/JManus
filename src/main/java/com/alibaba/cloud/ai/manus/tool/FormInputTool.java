@@ -16,6 +16,8 @@
 package com.alibaba.cloud.ai.manus.tool;
 
 import com.alibaba.cloud.ai.manus.tool.code.ToolExecuteResult;
+import com.alibaba.cloud.ai.manus.event.FormToolCallEvent;
+import com.alibaba.cloud.ai.manus.event.JmanusEventPublisher;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -32,7 +34,7 @@ import java.util.Map;
 public class FormInputTool extends AbstractBaseTool<FormInputTool.UserFormInput> {
 
 	private final ObjectMapper objectMapper;
-
+	private final JmanusEventPublisher jmanusEventPublisher;
 	private static final Logger log = LoggerFactory.getLogger(FormInputTool.class);
 
 	private String getToolParameters() {
@@ -337,8 +339,9 @@ public class FormInputTool extends AbstractBaseTool<FormInputTool.UserFormInput>
 
 	}
 
-	public FormInputTool(ObjectMapper objectMapper) {
+	public FormInputTool(ObjectMapper objectMapper, JmanusEventPublisher jmanusEventPublisher) {
 		this.objectMapper = objectMapper;
+		this.jmanusEventPublisher = jmanusEventPublisher;
 	}
 
 	public enum InputState {
@@ -377,6 +380,7 @@ public class FormInputTool extends AbstractBaseTool<FormInputTool.UserFormInput>
 		}
 		setInputState(InputState.AWAITING_USER_INPUT);
 
+		jmanusEventPublisher.publish(new FormToolCallEvent(formInput));
 		// Return form definition as a structured result
 		try {
 			String formJson = objectMapper.writeValueAsString(formInput);
