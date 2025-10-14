@@ -37,7 +37,12 @@ public enum PromptEnum {
 			"agent/debug-detail-output.txt"),
 	AGENT_NORMAL_OUTPUT("AGENT_NORMAL_OUTPUT", MessageType.SYSTEM, PromptType.AGENT, true, "agent/normal-output.txt"),
 	AGENT_PARALLEL_TOOL_CALLS_RESPONSE("AGENT_PARALLEL_TOOL_CALLS_RESPONSE", MessageType.SYSTEM, PromptType.AGENT, true,
-			"agent/parallel-tool-calls-response.txt");
+			"agent/parallel-tool-calls-response.txt"),
+	// Planning prompts for question classification and template matching
+	PLANNING_QUESTION_CLASSIFICATION("PLANNING_QUESTION_CLASSIFICATION", MessageType.SYSTEM, PromptType.PLANNING, true,
+			"planning/question-classification.txt"),
+	PLANNING_TEMPLATE_MATCHING("PLANNING_TEMPLATE_MATCHING", MessageType.SYSTEM, PromptType.PLANNING, true,
+			"planning/template-matching.txt");
 
 	private String promptName;
 

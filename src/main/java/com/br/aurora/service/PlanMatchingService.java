@@ -4,11 +4,11 @@ import com.alibaba.cloud.ai.manus.llm.LlmService;
 import com.alibaba.cloud.ai.manus.llm.StreamingResponseHandler;
 import com.alibaba.cloud.ai.manus.planning.model.po.PlanTemplate;
 import com.alibaba.cloud.ai.manus.planning.service.PlanTemplateService;
+import com.alibaba.cloud.ai.manus.prompt.model.enums.PromptEnum;
+import com.alibaba.cloud.ai.manus.prompt.service.PromptService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.Message;
-import org.springframework.ai.chat.messages.SystemMessage;
-import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatOptions;
@@ -18,7 +18,9 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 计划智能匹配服务
@@ -37,6 +39,9 @@ public class PlanMatchingService {
 
     @Autowired
     private PlanTemplateService planTemplateService;
+    
+    @Autowired
+    private PromptService promptService;
 
     /**
      * 智能计划匹配：使用大模型分析用户请求，判断是否匹配现有的计划模板
@@ -73,21 +78,20 @@ public class PlanMatchingService {
                     .append("\n\n");
             }
             
-            // 构建智能匹配提示词
-            String matchingPrompt = buildIntelligentMatchingPrompt(userQuery, templatesInfo.toString());
-            
             // 获取ChatClient
             ChatClient chatClient = llmService.getDiaChatClient();
             
-            // 创建系统消息和用户消息
-            Message systemMessage = new SystemMessage("""
-                你是一个智能计划模板匹配专家。请严格按照以下格式返回结果：
-                - 如果找到匹配：MATCH: <模板ID>
-                - 如果没有匹配：NO_MATCH
-                不要包含任何其他文字或解释。
-                """);
-            Message userMessage = new UserMessage(matchingPrompt);
-            List<Message> messages = Arrays.asList(systemMessage, userMessage);
+            // 使用 PromptService 创建提示词消息
+            Map<String, Object> variables = new HashMap<>();
+            variables.put("userQuery", userQuery);
+            variables.put("templatesInfo", templatesInfo.toString());
+            
+            Message systemMessage = promptService.createSystemMessage(
+                PromptEnum.PLANNING_TEMPLATE_MATCHING.getPromptName(), 
+                variables
+            );
+            
+            List<Message> messages = Arrays.asList(systemMessage);
             
             // 设置与BaseAgent一致的ChatOptions
             OpenAiChatOptions chatOptions = OpenAiChatOptions.builder()
@@ -136,34 +140,6 @@ public class PlanMatchingService {
             log.error("智能计划匹配过程中出现错误，回退到默认模板", e);
             return null;
         }
-    }
-    
-    /**
-     * 构建智能匹配的提示词
-     */
-    private String buildIntelligentMatchingPrompt(String userQuery, String templatesInfo) {
-        return String.format("""
-            请分析用户查询并匹配最合适的计划模板。
-            
-            用户查询: "%s"
-            
-            可用的计划模板列表:
-            %s
-            
-            分析要求:
-            1. 仔细分析用户查询的意图和需求
-            2. 对比现有模板的标题、描述，判断功能和目标的匹配度
-            3. 考虑模板的适用场景和用户需求的契合程度
-
-            进行语义匹配并根据语义相似度计算相似百分比
-            如果找到匹配度较高的模板（匹配度 >= 80%%），请返回：
-            MATCH: <模板ID>
-            
-            如果没有找到合适的模板，请返回：
-            NO_MATCH
-            
-            请只返回上述格式的结果，不需要额外解释。
-            """, userQuery, templatesInfo);
     }
     
     /**
@@ -218,29 +194,16 @@ public class PlanMatchingService {
             // 获取ChatClient
             ChatClient chatClient = llmService.getDiaChatClient();
             
-            // 创建系统消息和用户消息
-            Message systemMessage = new SystemMessage("""
-                你是一个问题分类专家。请判断用户输入是否为简单问题。
-                
-                简单问题包括：
-                1. 问候语（你好、早上好、Hi等）
-                2. 闲聊（天气怎么样、吃了吗等）
-                3. 简单的事实性问答（1+1等于几、什么是AI等）
-                4. 感谢或告别（谢谢、再见等）
-                
-                复杂问题包括：
-                1. 需要执行具体任务（分析数据、生成报告、编写代码等）
-                2. 需要多步骤处理（先做A再做B）
-                3. 涉及专业领域的深度分析
-                
-                请严格按照以下格式返回：
-                - 如果是简单问题：SIMPLE
-                - 如果是复杂问题：COMPLEX
-                
-                只返回一个单词，不要任何解释。
-                """);
-            Message userMessage = new UserMessage("请判断这个问题: \"" + userQuery + "\"");
-            List<Message> messages = Arrays.asList(systemMessage, userMessage);
+            // 使用 PromptService 创建提示词消息
+            Map<String, Object> variables = new HashMap<>();
+            variables.put("userQuery", userQuery);
+            
+            Message systemMessage = promptService.createSystemMessage(
+                PromptEnum.PLANNING_QUESTION_CLASSIFICATION.getPromptName(), 
+                variables
+            );
+            
+            List<Message> messages = Arrays.asList(systemMessage);
             
             // 设置ChatOptions
             OpenAiChatOptions chatOptions = OpenAiChatOptions.builder()
