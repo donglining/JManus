@@ -15,6 +15,9 @@ import com.alibaba.cloud.ai.manus.prompt.service.PromptService;
 import com.alibaba.cloud.ai.manus.prompt.model.enums.PromptEnum;
 import com.br.aurora.service.PlanMatchingService;
 import com.br.aurora.service.UserPlanService;
+import com.br.aurora.service.UserInfoService;
+import com.br.aurora.context.UserContext;
+import com.br.aurora.context.UserContextHolder;
 import com.br.common.vo.ResponseMessage;
 import com.br.proxy.sse.service.SseService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -68,6 +71,8 @@ public class ChatController {
     private LlmService llmService;
     @Autowired
     private PromptService promptService;
+    @Autowired
+    private UserInfoService userInfoService;
 
     @PostMapping("/chat")
     @CrossOrigin(origins = "*")
@@ -76,10 +81,15 @@ public class ChatController {
             @RequestParam(required = false, defaultValue = "default-user") String userId,
             @RequestBody String message) {
         
-        // 广播用户消息
-        sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "user", message));
-        
         try {
+            // 1. 设置用户上下文（每个请求开始时）
+            UserContext userContext = userInfoService.getUserInfo(userId);
+            UserContextHolder.setContext(userContext);
+            log.info("🔐 用户上下文已设置: {}", userContext.getUserName());
+            
+            // 广播用户消息
+            sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "user", message));
+            
             // AI智能匹配计划模版
             String planTemplateId = planMatchingService.intelligentPlanMatching(message);
             
@@ -147,6 +157,10 @@ public class ChatController {
             Map<String, Object> errorResponse = new HashMap<>();
             errorResponse.put("error", "Failed to start plan execution: " + e.getMessage());
             return ResponseEntity.internalServerError().body(errorResponse);
+        } finally {
+            // 2. 清理用户上下文（每个请求结束时，防止内存泄漏）
+            UserContextHolder.clear();
+            log.debug("🧹 用户上下文已清理");
         }
     }
 
@@ -259,7 +273,8 @@ public class ChatController {
             
             // 构建 Jmanus 助手的系统提示词
             String systemPrompt = buildJmanusSystemPrompt();
-            
+            log.info("提示词："+systemPrompt);
+
             // 以 Jmanus 助手的身份回答
             String answer = chatClient.prompt()
                     .system(systemPrompt)
@@ -299,14 +314,36 @@ public class ChatController {
     }
     
     /**
-     * 构建 Jmanus 助手的系统提示词
-     * 使用 PromptService 从数据库加载标准提示词
-     * @return Jmanus 助手的人设描述
+     * 构建 Jmanus 助手的系统提示词（包含用户上下文信息）
+     * 使用 PromptService 从数据库加载标准提示词，并注入当前用户信息
+     * @return Jmanus 助手的个性化人设描述
      */
     private String buildJmanusSystemPrompt() {
+        // 从 ThreadLocal 获取当前用户上下文
+        UserContext userContext = UserContextHolder.getContext();
+        
+        // 如果没有用户上下文，使用默认值
+        if (userContext == null) {
+            userContext = UserContext.getDefault("unknown");
+            log.warn("⚠️ 未找到用户上下文，使用默认值");
+        }
+        
+        // 构建变量 Map，用于替换提示词中的占位符
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("userId", userContext.getUserId());
+        variables.put("userName", userContext.getUserName());
+        variables.put("userRole", userContext.getUserRole());
+        variables.put("userDepartment", userContext.getUserDepartment());
+        
+        log.debug("📝 构建个性化提示词，用户: {}, 角色: {}, 部门: {}", 
+                userContext.getUserName(), 
+                userContext.getUserRole(), 
+                userContext.getUserDepartment());
+        
+        // 使用 PromptService 渲染提示词（自动替换占位符）
         return promptService.renderPrompt(
             PromptEnum.PLANNING_JMANUS_SIMPLE_CHAT.getPromptName(), 
-            Map.of()
+            variables
         );
     }
 }
