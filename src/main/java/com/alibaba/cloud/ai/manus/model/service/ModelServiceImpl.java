@@ -34,6 +34,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -57,6 +58,9 @@ public class ModelServiceImpl implements ModelService {
 	private static final Logger log = LoggerFactory.getLogger(ModelServiceImpl.class);
 
 	private final DynamicModelRepository repository;
+
+	@Autowired
+	private ApplicationContext applicationContext;
 
 	private final DynamicAgentRepository agentRepository;
 
@@ -417,7 +421,16 @@ public class ModelServiceImpl implements ModelService {
 	private List<AvailableModel> callThirdPartyApiInternal(String baseUrl, String apiKey) {
 		log.debug("Starting third-party API call - URL: {}", baseUrl);
 
-		RestTemplate restTemplate = new RestTemplate();
+		// Use the proxy-configured RestTemplate from Spring context if available
+		RestTemplate restTemplate;
+		try {
+			restTemplate = applicationContext.getBean(RestTemplate.class);
+			log.debug("使用配置的代理访问大模型");
+		} catch (Exception e) {
+			// Fallback to default RestTemplate if proxy configuration not available
+			restTemplate = new RestTemplate();
+			log.debug("Using default RestTemplate (proxy configuration not available)");
+		}
 
 		// Set request headers
 		HttpHeaders headers = new HttpHeaders();

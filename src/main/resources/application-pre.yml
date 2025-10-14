@@ -18,3 +18,12 @@ rocketmq:
   consumer:
     group: aurora-proxy-consumer-group   # 消费者组名
     # 添加其他消费者配置，如果需要的话
+
+proxy:
+  enabled: true
+  host: squid-proxy-pre.brapp.com
+  port: 3128
+  schema: http
+  username: spehr
+  password: Pm82kkaU
+  nonProxyHosts: localhost|127.0.0.1|*.brapp.com|10.*|192.168.*  # 不使用代理的主机列表，移除*.100credit.cn使其走代理

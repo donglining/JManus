@@ -1,0 +1,172 @@
+package com.br.config;
+
+
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.client.reactive.ReactorClientHttpConnector;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.netty.http.client.HttpClient;
+import reactor.netty.transport.ProxyProvider;
+import java.net.InetSocketAddress;
+import java.net.Proxy;
+import java.time.Duration;
+
+/**
+ * 代理配置类
+ * 统一管理WebClient和RestTemplate的代理设置
+ *
+ * @author aurora-core
+ */
+@Slf4j
+@Configuration
+@ConditionalOnProperty(name = "proxy.enabled", havingValue = "true")
+public class ProxyConfiguration {
+
+    @Autowired
+    private ProxyProperties proxyProperties;
+
+    /**
+     * 配置支持代理的WebClient.Builder
+     * 使用Reactor Netty HttpClient直接配置代理和认证
+     */
+    @Bean
+    @Primary
+    public WebClient.Builder webClientBuilder() {
+        log.info("Configuring WebClient with Reactor Netty proxy support");
+
+        if (proxyProperties.isEnabled() && proxyProperties.getHost() != null) {
+            log.info("✅ Configuring WebClient with proxy: {}:{} (auth: {})",
+                    proxyProperties.getHost(),
+                    proxyProperties.getPort(),
+                    proxyProperties.getUsername() != null ? "YES" : "NO");
+
+            // 创建HttpClient并配置代理
+            HttpClient httpClient = HttpClient.create()
+                    .responseTimeout(Duration.ofSeconds(60))
+                    .proxy(proxy -> {
+                        ProxyProvider.Builder proxyBuilder = proxy
+                                .type(ProxyProvider.Proxy.HTTP)
+                                .host(proxyProperties.getHost())
+                                .port(proxyProperties.getPort());
+
+                        // 如果有认证信息，配置认证
+                        if (proxyProperties.getUsername() != null && !proxyProperties.getUsername().trim().isEmpty()) {
+                            String password = proxyProperties.getPassword() != null ? proxyProperties.getPassword() : "";
+                            proxyBuilder.username(proxyProperties.getUsername()).password(s -> password);
+                            log.info("🔐 WebClient proxy authentication configured for user: {}", proxyProperties.getUsername());
+                        }
+                    });
+
+            ReactorClientHttpConnector connector = new ReactorClientHttpConnector(httpClient);
+
+            return WebClient.builder()
+                    .clientConnector(connector)
+                    .codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(10 * 1024 * 1024)); // 10MB
+        } else {
+            log.info("🔄 WebClient using direct connection (no proxy)");
+            return WebClient.builder()
+                    .codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(10 * 1024 * 1024)); // 10MB
+        }
+    }
+
+    /**
+     * 配置支持代理的RestTemplate
+     * 使用SimpleClientHttpRequestFactory和JVM系统属性来实现代理
+     */
+    @Bean
+    @Primary
+    public RestTemplate restTemplate() {
+        log.info("Configuring RestTemplate with proxy: {}:{}",
+                proxyProperties.getHost(), proxyProperties.getPort());
+
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+
+        // 如果启用了代理，创建代理对象
+        if (proxyProperties.isEnabled() && proxyProperties.getHost() != null) {
+            Proxy proxy = new Proxy(Proxy.Type.HTTP,
+                    new InetSocketAddress(proxyProperties.getHost(), proxyProperties.getPort()));
+            requestFactory.setProxy(proxy);
+            log.debug("RestTemplate proxy configured: {}:{}", proxyProperties.getHost(), proxyProperties.getPort());
+        }
+
+        // 设置连接和读取超时
+        requestFactory.setConnectTimeout(30000);
+        requestFactory.setReadTimeout(300000); // 5 minutes timeout
+
+        return new RestTemplate(requestFactory);
+    }
+
+    /**
+     * 配置JVM系统属性（用于RestTemplate代理）
+     */
+    @Bean
+    public ProxySystemPropertiesConfigurer proxySystemPropertiesConfigurer() {
+        return new ProxySystemPropertiesConfigurer(proxyProperties);
+    }
+
+    /**
+     * JVM系统属性配置器 - 用于RestTemplate代理配置
+     */
+    public static class ProxySystemPropertiesConfigurer {
+
+        public ProxySystemPropertiesConfigurer(ProxyProperties proxyProperties) {
+            if (proxyProperties.isEnabled() && proxyProperties.getHost() != null) {
+                log.info("Setting JVM proxy system properties for RestTemplate: {}:{}",
+                        proxyProperties.getHost(), proxyProperties.getPort());
+
+                // 基本HTTP/HTTPS代理设置
+                System.setProperty("http.proxyHost", proxyProperties.getHost());
+                System.setProperty("http.proxyPort", String.valueOf(proxyProperties.getPort()));
+                System.setProperty("https.proxyHost", proxyProperties.getHost());
+                System.setProperty("https.proxyPort", String.valueOf(proxyProperties.getPort()));
+
+                // 不使用代理的主机列表
+                if (proxyProperties.getNonProxyHosts() != null && !proxyProperties.getNonProxyHosts().trim().isEmpty()) {
+                    System.setProperty("http.nonProxyHosts", proxyProperties.getNonProxyHosts());
+                    System.setProperty("https.nonProxyHosts", proxyProperties.getNonProxyHosts());
+                    log.info("Non-proxy hosts configured: {}", proxyProperties.getNonProxyHosts());
+                }
+
+                // 代理认证设置
+                if (proxyProperties.getUsername() != null && !proxyProperties.getUsername().trim().isEmpty()) {
+                    System.setProperty("http.proxyUser", proxyProperties.getUsername());
+                    System.setProperty("https.proxyUser", proxyProperties.getUsername());
+
+                    if (proxyProperties.getPassword() != null && !proxyProperties.getPassword().trim().isEmpty()) {
+                        System.setProperty("http.proxyPassword", proxyProperties.getPassword());
+                        System.setProperty("https.proxyPassword", proxyProperties.getPassword());
+                    }
+
+                    // 设置全局认证器用于RestTemplate
+                    java.net.Authenticator.setDefault(new java.net.Authenticator() {
+                        @Override
+                        protected java.net.PasswordAuthentication getPasswordAuthentication() {
+                            if (getRequestorType() == RequestorType.PROXY) {
+                                log.debug("🔑 Providing RestTemplate proxy authentication for: {}:{}",
+                                        getRequestingHost(), getRequestingPort());
+                                return new java.net.PasswordAuthentication(
+                                        proxyProperties.getUsername(),
+                                        proxyProperties.getPassword() != null ?
+                                                proxyProperties.getPassword().toCharArray() : new char[0]
+                                );
+                            }
+                            return null;
+                        }
+                    });
+
+                    log.info("✅ RestTemplate proxy authentication configured for user: {}", proxyProperties.getUsername());
+                } else {
+                    log.warn("⚠️  RestTemplate proxy without authentication");
+                }
+
+                log.info("✅ JVM proxy system properties configured for RestTemplate");
+            }
+        }
+    }
+}
