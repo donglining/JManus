@@ -4,8 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -17,6 +16,11 @@ import com.br.aurora.service.UserPlanService;
 import com.br.common.publisher.EventPublisher;
 import com.br.common.vo.ResponseCallTool;
 
+/**
+ * 用户交互调用监听器
+ * 监听用户交互工具调用事件，并将请求转发给前端用户
+ */
+@Slf4j
 @Component
 public class UserInteractionCallListener implements JmanusListener<UserInteractionCallEvent> {
 
@@ -24,8 +28,6 @@ public class UserInteractionCallListener implements JmanusListener<UserInteracti
     private EventPublisher messagePublisher;
     @Autowired
     private UserPlanService userPlanService;
-
-    private static final Logger logger = LoggerFactory.getLogger(UserInteractionCallListener.class);
 
     @Override
     public void onEvent(UserInteractionCallEvent event) {

@@ -10,12 +10,12 @@ import com.alibaba.cloud.ai.manus.runtime.service.PlanIdDispatcher;
 import com.alibaba.cloud.ai.manus.runtime.service.PlanningCoordinator;
 import com.alibaba.cloud.ai.manus.workspace.conversation.entity.vo.Memory;
 import com.alibaba.cloud.ai.manus.workspace.conversation.service.MemoryService;
+import com.br.aurora.service.UserPlanService;
 import com.br.common.vo.ResponseMessage;
 import com.br.proxy.sse.service.SseService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.StringUtils;
@@ -31,10 +31,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
+/**
+ * 聊天控制器
+ * 处理用户聊天请求和计划执行
+ */
+@Slf4j
 @RestController
 @RequestMapping("/api/v1")
 public class ChatController {
-    Logger logger = LoggerFactory.getLogger(ChatController.class);
     @Autowired
     private MemoryService memoryService;
     @Autowired
@@ -49,12 +53,19 @@ public class ChatController {
     private ObjectMapper objectMapper;
     @Autowired
     private SseService sseService;
+    @Autowired
+    private UserPlanService userPlanService;
 
     @PostMapping("/chat1")
     @CrossOrigin(origins = "*")
-    public ResponseEntity<Map<String, Object>> handleChat(@RequestParam String sessionId, @RequestBody String message) {
+    public ResponseEntity<Map<String, Object>> handleChat(
+            @RequestParam String sessionId, 
+            @RequestParam(required = false, defaultValue = "default-user") String userId,
+            @RequestBody String message) {
         String planTemplateId = "default-plan-id-001000222";
-        sseService.broadcast("lining.dong",ResponseMessage.text(sseService.generateId(), "user", message));
+        
+        // 广播用户消息
+        sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "user", message));
         try {
             String conversationId = memoryService.generateConversationId();
 
@@ -70,12 +81,15 @@ public class ChatController {
             PlanExecutionWrapper wrapper = executePlanTemplate(planTemplateId, null, conversationId,
                     replacementParams, true, null);
 
+            // 保存用户和计划的映射关系
+            userPlanService.saveUserPlan(wrapper.getRootPlanId(), userId);
+
             // Start the async execution (fire and forget)
             wrapper.getResult().whenComplete((result, throwable) -> {
                 if (throwable != null) {
-                    logger.error("Async plan execution failed for planId: {}", wrapper.getRootPlanId(), throwable);
+                    log.error("Async plan execution failed for planId: {}", wrapper.getRootPlanId(), throwable);
                 } else {
-                    logger.info("Async plan execution completed for planId: {}", wrapper.getRootPlanId());
+                    log.info("Async plan execution completed for planId: {}", wrapper.getRootPlanId());
                 }
             });
 
@@ -91,7 +105,7 @@ public class ChatController {
             return ResponseEntity.ok(response);
 
         } catch (Exception e) {
-            logger.error("Failed to start plan execution for tool: {} with planTemplateId: {}", planTemplateId,
+            log.error("Failed to start plan execution for tool: {} with planTemplateId: {}", planTemplateId,
                     planTemplateId, e);
             Map<String, Object> errorResponse = new HashMap<>();
             errorResponse.put("error", "Failed to start plan execution: " + e.getMessage());
@@ -104,7 +118,7 @@ public class ChatController {
     private PlanExecutionWrapper executePlanTemplate(String planTemplateId, List<String> uploadedFiles,
                                                      String conversationId, Map<String, Object> replacementParams, boolean isVueRequest, String uploadKey) {
         if (planTemplateId == null || planTemplateId.trim().isEmpty()) {
-            logger.error("Plan template ID is null or empty");
+            log.error("Plan template ID is null or empty");
             throw new IllegalArgumentException("Plan template ID cannot be null or empty");
         }
         String planJson = null;
@@ -114,7 +128,7 @@ public class ChatController {
             String rootPlanId;
             currentPlanId = planIdDispatcher.generatePlanId();
             rootPlanId = currentPlanId;
-            logger.info("🆕 Generated new planId: {}", currentPlanId);
+            log.info("🆕 Generated new planId: {}", currentPlanId);
 
             // Generate conversation ID if not provided
             if (!StringUtils.hasText(conversationId)) {
@@ -138,19 +152,19 @@ public class ChatController {
             // Replace parameter placeholders (<< >>) with actual input parameters
             if (!parametersForReplacement.isEmpty()) {
                 try {
-                    logger.info("Replacing parameter placeholders in plan template with input parameters: {}",
+                    log.info("Replacing parameter placeholders in plan template with input parameters: {}",
                             parametersForReplacement.keySet());
                     planJson = parameterMappingService.replaceParametersInJson(planJson, parametersForReplacement);
-                    logger.debug("Parameter replacement completed successfully");
+                    log.debug("Parameter replacement completed successfully");
                 } catch (Exception e) {
                     String errorMsg = "Failed to replace parameters in plan template: " + e.getMessage();
-                    logger.error(errorMsg, e);
+                    log.error(errorMsg, e);
                     CompletableFuture<PlanExecutionResult> failedFuture = new CompletableFuture<>();
                     failedFuture.completeExceptionally(new RuntimeException(errorMsg, e));
                     return new PlanExecutionWrapper(failedFuture, null);
                 }
             } else {
-                logger.debug("No parameter replacement needed - replacementParams: {}",
+                log.debug("No parameter replacement needed - replacementParams: {}",
                         replacementParams != null ? replacementParams.size() : 0);
             }
 
@@ -159,7 +173,7 @@ public class ChatController {
 
             // Handle uploaded files if present
             if (uploadedFiles != null && !uploadedFiles.isEmpty()) {
-                logger.info("Uploaded files will be handled by the execution context for plan template: {}",
+                log.info("Uploaded files will be handled by the execution context for plan template: {}",
                         uploadedFiles.size());
 
                 // Attach uploaded files to each step's stepRequirement
@@ -169,7 +183,7 @@ public class ChatController {
                             String fileInfo = String.join(", ", uploadedFiles);
                             String originalRequirement = step.getStepRequirement();
                             step.setStepRequirement(originalRequirement + "\n \n  [Uploaded files: " + fileInfo + "]");
-                            logger.info("Attached uploaded files to step requirement: {}", step.getStepRequirement());
+                            log.info("Attached uploaded files to step requirement: {}", step.getStepRequirement());
                         }
                     }
                 }
@@ -177,12 +191,7 @@ public class ChatController {
 
             // Log uploadKey if provided
             if (uploadKey != null) {
-                logger.info("Executing plan with upload key: {}", uploadKey);
-            }
-
-            // Log uploadKey if provided
-            if (uploadKey != null) {
-                logger.info("Executing plan with upload key: {}", uploadKey);
+                log.info("Executing plan with upload key: {}", uploadKey);
             }
 
             // Execute using the PlanningCoordinator
@@ -193,11 +202,12 @@ public class ChatController {
             return new PlanExecutionWrapper(future, rootPlanId);
 
         } catch (Exception e) {
-            logger.error("Failed to execute plan template: {}", planTemplateId, e);
-            logger.error("Failed to execute plan json : {}", planJson);
+            log.error("Failed to execute plan template: {}", planTemplateId, e);
+            log.error("Failed to execute plan json : {}", planJson);
             CompletableFuture<PlanExecutionResult> failedFuture = new CompletableFuture<>();
             failedFuture.completeExceptionally(new RuntimeException("Plan execution failed: " + e.getMessage(), e));
             return new PlanExecutionWrapper(failedFuture, null);
         }
     }
 }
+

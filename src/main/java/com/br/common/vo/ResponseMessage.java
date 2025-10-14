@@ -1,10 +1,17 @@
 package com.br.common.vo;
 
-import java.util.List;
 import java.util.Arrays;
+import java.util.List;
 
 import cn.hutool.core.lang.UUID;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
+/**
+ * 响应消息封装类
+ */
+@Data
+@NoArgsConstructor
 public class ResponseMessage {
 
     static final String ROLE_USER = "user";
@@ -14,46 +21,11 @@ public class ResponseMessage {
     private String id;
     private String role;
     private String type;
-    
     private List<Object> contents;
-
-    public ResponseMessage() {
-    }
 
     public ResponseMessage(String id, String role, List<Object> contents) {
         this.id = id;
         this.role = role;
-        this.contents = contents;
-    }
-    public String getId() {
-        return id;
-    }
-
-    public void setId(String id) {
-        this.id = id;
-    }
-
-    public String getRole() {
-        return role;
-    }
-
-    public void setRole(String role) {
-        this.role = role;
-    }
-
-    public String getType() {
-        return type;
-    }
-
-    public void setType(String type) {
-        this.type = type;
-    }
-
-    public Object getContents() {
-        return contents;
-    }
-
-    public void setContents(List<Object> contents) {
         this.contents = contents;
     }
 

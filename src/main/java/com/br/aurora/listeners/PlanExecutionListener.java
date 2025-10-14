@@ -6,11 +6,15 @@ import com.alibaba.cloud.ai.manus.runtime.entity.vo.PlanExecutionResult;
 import com.br.aurora.service.UserPlanService;
 import com.br.common.publisher.EventPublisher;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+/**
+ * 计划执行监听器
+ * 监听计划执行完成事件，并将结果推送给用户
+ */
+@Slf4j
 @Component
 public class PlanExecutionListener implements JmanusListener<PlanExecutionEvent> {
 
@@ -18,14 +22,19 @@ public class PlanExecutionListener implements JmanusListener<PlanExecutionEvent>
     private EventPublisher messagePublisher;
     @Autowired
     private UserPlanService userPlanService;
-    private static final Logger logger = LoggerFactory.getLogger(PlanExecutionListener.class);
 
     @Override
     public void onEvent(PlanExecutionEvent event) {
         PlanExecutionResult planExecutionResult = event.getPlanExecutionResult();
         String planId = event.getPlanId();
         String userId = userPlanService.queryUserByPlanId(planId);
-        messagePublisher.publishResponseMessage(userId,planExecutionResult.getFinalResult());
+        
+        if (userId == null) {
+            log.error("Cannot send plan execution result: userId is null for planId={}", planId);
+            return;
+        }
+        
+        messagePublisher.publishResponseMessage(userId, planExecutionResult.getFinalResult());
     }
 
 }

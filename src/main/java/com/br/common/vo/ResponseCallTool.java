@@ -2,31 +2,17 @@ package com.br.common.vo;
 
 import java.util.Map;
 
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+/**
+ * 工具调用响应封装类
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
 public class ResponseCallTool {
     private String toolId;
     private Map<String, Object> parameters;
-
-    public ResponseCallTool() {
-    }
-
-    public ResponseCallTool(String toolId,Map<String, Object> parameters) {
-        this.toolId = toolId;
-        this.parameters = parameters;
-    }
-
-    public String getToolId() {
-        return toolId;
-    }
-
-    public Map<String, Object> getParameters() {
-        return parameters;
-    }
-
-    public void setToolId(String toolId) {
-        this.toolId = toolId;
-    }
-
-    public void setParameters(Map<String, Object> parameters) {
-        this.parameters = parameters;
-    }
 }

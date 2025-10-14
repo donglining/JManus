@@ -1,10 +1,9 @@
 package com.br.aurora.listeners;
 
-import java.util.Map;
 import java.util.HashMap;
+import java.util.Map;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -15,6 +14,11 @@ import com.br.aurora.service.UserPlanService;
 import com.br.common.publisher.EventPublisher;
 import com.br.common.vo.ResponseCallTool;
 
+/**
+ * 表单工具调用监听器
+ * 监听动态表单输入工具调用事件，并管理表单数据收集
+ */
+@Slf4j
 @Component
 public class FormToolCallListener implements JmanusListener<FormToolCallEvent> {
 
@@ -22,7 +26,6 @@ public class FormToolCallListener implements JmanusListener<FormToolCallEvent> {
     private EventPublisher messagePublisher;
     @Autowired
     private UserPlanService userPlanService;
-    private static final Logger logger = LoggerFactory.getLogger(FormToolCallListener.class);
 
     @Override
     public void onEvent(FormToolCallEvent event) {
