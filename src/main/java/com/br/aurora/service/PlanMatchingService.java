@@ -42,7 +42,7 @@ public class PlanMatchingService {
      * 智能计划匹配：使用大模型分析用户请求，判断是否匹配现有的计划模板
      * 采用与BaseAgent一致的标准调用方式
      * @param userQuery 用户查询
-     * @return 匹配的模板ID，如果没有匹配则返回null
+     * @return 匹配的模板ID，如果没有匹配则返回null；如果是简单问题返回"SIMPLE_QUESTION"
      */
     public String intelligentPlanMatching(String userQuery) {
         try {
@@ -55,6 +55,13 @@ public class PlanMatchingService {
             }
             
             log.info("🔍 开始智能计划匹配，用户查询: \"{}\"，可用模板数: {}", userQuery, availableTemplates.size());
+            
+            // 🔍 第一步：先判断是否为简单问题（问候、闲聊等）
+            boolean isSimpleQuestion = checkIfSimpleQuestion(userQuery);
+            if (isSimpleQuestion) {
+                log.info("💬 识别为简单问题/问候，返回特殊标记");
+                return "SIMPLE_QUESTION";
+            }
             
             // 构建模板信息供大模型分析
             StringBuilder templatesInfo = new StringBuilder();
@@ -197,6 +204,81 @@ public class PlanMatchingService {
         }
         
         return null;
+    }
+    
+    /**
+     * 判断用户输入是否为简单问题（问候、闲聊、基础问答等）
+     * @param userQuery 用户查询
+     * @return true表示是简单问题，false表示可能需要复杂处理
+     */
+    private boolean checkIfSimpleQuestion(String userQuery) {
+        try {
+            log.info("🤔 判断问题类型...");
+            
+            // 获取ChatClient
+            ChatClient chatClient = llmService.getDiaChatClient();
+            
+            // 创建系统消息和用户消息
+            Message systemMessage = new SystemMessage("""
+                你是一个问题分类专家。请判断用户输入是否为简单问题。
+                
+                简单问题包括：
+                1. 问候语（你好、早上好、Hi等）
+                2. 闲聊（天气怎么样、吃了吗等）
+                3. 简单的事实性问答（1+1等于几、什么是AI等）
+                4. 感谢或告别（谢谢、再见等）
+                
+                复杂问题包括：
+                1. 需要执行具体任务（分析数据、生成报告、编写代码等）
+                2. 需要多步骤处理（先做A再做B）
+                3. 涉及专业领域的深度分析
+                
+                请严格按照以下格式返回：
+                - 如果是简单问题：SIMPLE
+                - 如果是复杂问题：COMPLEX
+                
+                只返回一个单词，不要任何解释。
+                """);
+            Message userMessage = new UserMessage("请判断这个问题: \"" + userQuery + "\"");
+            List<Message> messages = Arrays.asList(systemMessage, userMessage);
+            
+            // 设置ChatOptions
+            OpenAiChatOptions chatOptions = OpenAiChatOptions.builder()
+                    .temperature(0.1)  // 更低的温度，让判断更稳定
+                    .internalToolExecutionEnabled(false)
+                    .build();
+            
+            Prompt prompt = new Prompt(messages, chatOptions);
+            
+            // 使用流式响应处理
+            Flux<ChatResponse> responseFlux = chatClient.prompt(prompt)
+                    .stream()
+                    .chatResponse();
+            
+            StreamingResponseHandler.StreamingResult streamResult = 
+                streamingResponseHandler.processStreamingResponse(
+                    responseFlux, 
+                    "问题类型判断", 
+                    "question-classification");
+
+            String aiResponse = streamResult.getEffectiveText();
+            log.info("🎯 问题类型判断结果: \"{}\"", aiResponse);
+            
+            if (aiResponse == null || aiResponse.trim().isEmpty()) {
+                log.warn("⚠️ AI判断返回空结果，默认视为复杂问题");
+                return false;
+            }
+            
+            // 判断是否包含SIMPLE
+            boolean isSimple = aiResponse.toUpperCase().contains("SIMPLE");
+            log.info("📊 最终判定: {}", isSimple ? "简单问题" : "复杂问题");
+            
+            return isSimple;
+            
+        } catch (Exception e) {
+            log.error("判断问题类型时出错，默认视为复杂问题", e);
+            return false;  // 出错时默认视为复杂问题，走匹配流程
+        }
     }
 }
 

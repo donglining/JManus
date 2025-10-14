@@ -10,6 +10,7 @@ import com.alibaba.cloud.ai.manus.runtime.service.PlanIdDispatcher;
 import com.alibaba.cloud.ai.manus.runtime.service.PlanningCoordinator;
 import com.alibaba.cloud.ai.manus.workspace.conversation.entity.vo.Memory;
 import com.alibaba.cloud.ai.manus.workspace.conversation.service.MemoryService;
+import com.alibaba.cloud.ai.manus.llm.LlmService;
 import com.br.aurora.service.PlanMatchingService;
 import com.br.aurora.service.UserPlanService;
 import com.br.common.vo.ResponseMessage;
@@ -17,7 +18,9 @@ import com.br.proxy.sse.service.SseService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -58,6 +61,9 @@ public class ChatController {
     private UserPlanService userPlanService;
     @Autowired
     private PlanMatchingService planMatchingService;
+    @Autowired
+    @Lazy
+    private LlmService llmService;
 
     @PostMapping("/chat")
     @CrossOrigin(origins = "*")
@@ -73,13 +79,27 @@ public class ChatController {
             // AI智能匹配计划模版
             String planTemplateId = planMatchingService.intelligentPlanMatching(message);
             
-            // 如果没有匹配到模板，使用默认模板或返回错误
-            if (planTemplateId == null || planTemplateId.trim().isEmpty()) {
-                log.warn("❌ 未找到匹配的计划模板，使用默认模板");
-                planTemplateId = "default-plan-id-001000222";
-            } else {
-                log.info("✅ AI智能匹配成功，使用模板: {}", planTemplateId);
+            // 处理简单问题 - 直接回答
+            if ("SIMPLE_QUESTION".equals(planTemplateId)) {
+                log.info("💬 识别为简单问题，直接使用AI回答");
+                return handleSimpleQuestion(message, userId);
             }
+            
+            // 如果没有匹配到模板，返回友好提示
+            if (planTemplateId == null || planTemplateId.trim().isEmpty()) {
+                log.warn("❌ 未找到匹配的计划模板，用户查询超出处理范围");
+                
+                // 广播系统回复消息
+                String apologyMessage = "很抱歉，您的问题超出了我目前的处理范围。我目前只能处理与已配置模板相关的任务。请尝试重新描述您的需求，或联系管理员添加相应的处理模板。";
+                sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "assistant", apologyMessage));
+                
+                // 返回错误响应
+                Map<String, Object> errorResponse = new HashMap<>();
+                errorResponse.put("error", apologyMessage);
+                return ResponseEntity.badRequest().body(errorResponse);
+            }
+            
+            log.info("✅ AI智能匹配成功，使用模板: {}", planTemplateId);
             
             String conversationId = memoryService.generateConversationId();
 
@@ -218,6 +238,55 @@ public class ChatController {
             CompletableFuture<PlanExecutionResult> failedFuture = new CompletableFuture<>();
             failedFuture.completeExceptionally(new RuntimeException("Plan execution failed: " + e.getMessage(), e));
             return new PlanExecutionWrapper(failedFuture, null);
+        }
+    }
+    
+    /**
+     * 处理简单问题 - 直接使用AI回答，不执行计划模板
+     * @param message 用户消息
+     * @param userId 用户ID
+     * @return 响应结果
+     */
+    private ResponseEntity<Map<String, Object>> handleSimpleQuestion(String message, String userId) {
+        try {
+            log.info("🤖 开始生成简单问题的直接回答...");
+            
+            ChatClient chatClient = llmService.getDiaChatClient();
+            
+            // 直接调用AI进行回答
+            String answer = chatClient.prompt()
+                    .user(message)
+                    .call()
+                    .content();
+            
+            log.info("✅ AI回答生成完成，长度: {}", answer != null ? answer.length() : 0);
+            
+            // 通过SSE广播AI的回答
+            sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "assistant", answer));
+            
+            // 返回成功响应
+            Map<String, Object> response = new HashMap<>();
+            response.put("status", "completed");
+            response.put("message", "Simple question answered directly");
+            response.put("answer", answer);
+            response.put("isSimpleQuestion", true);
+            
+            return ResponseEntity.ok(response);
+            
+        } catch (Exception e) {
+            log.error("处理简单问题时出错", e);
+            
+            // 返回默认回复
+            String fallbackAnswer = "您好！我是智能助手，很高兴为您服务。请问有什么可以帮助您的？";
+            sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "assistant", fallbackAnswer));
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("status", "completed");
+            response.put("message", "Fallback answer provided");
+            response.put("answer", fallbackAnswer);
+            response.put("isSimpleQuestion", true);
+            
+            return ResponseEntity.ok(response);
         }
     }
 }
