@@ -110,7 +110,7 @@ public class PromptInitializationService {
 			}
 		}
 		else {
-			log.debug("Prompt already exists: {} for namespace: {}", prompt.getPromptName(), namespace);
+			log.info("Prompt already exists: {} for namespace: {}", prompt.getPromptName(), namespace);
 		}
 	}
 

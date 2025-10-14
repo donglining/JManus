@@ -11,6 +11,8 @@ import com.alibaba.cloud.ai.manus.runtime.service.PlanningCoordinator;
 import com.alibaba.cloud.ai.manus.workspace.conversation.entity.vo.Memory;
 import com.alibaba.cloud.ai.manus.workspace.conversation.service.MemoryService;
 import com.alibaba.cloud.ai.manus.llm.LlmService;
+import com.alibaba.cloud.ai.manus.prompt.service.PromptService;
+import com.alibaba.cloud.ai.manus.prompt.model.enums.PromptEnum;
 import com.br.aurora.service.PlanMatchingService;
 import com.br.aurora.service.UserPlanService;
 import com.br.common.vo.ResponseMessage;
@@ -64,6 +66,8 @@ public class ChatController {
     @Autowired
     @Lazy
     private LlmService llmService;
+    @Autowired
+    private PromptService promptService;
 
     @PostMapping("/chat")
     @CrossOrigin(origins = "*")
@@ -242,24 +246,28 @@ public class ChatController {
     }
     
     /**
-     * 处理简单问题 - 直接使用AI回答，不执行计划模板
+     * 处理简单问题 - 以 Jmanus 助手的身份回答，不执行计划模板
      * @param message 用户消息
      * @param userId 用户ID
      * @return 响应结果
      */
     private ResponseEntity<Map<String, Object>> handleSimpleQuestion(String message, String userId) {
         try {
-            log.info("🤖 开始生成简单问题的直接回答...");
+            log.info("🤖 开始生成简单问题的 Jmanus 助手回答...");
             
             ChatClient chatClient = llmService.getDiaChatClient();
             
-            // 直接调用AI进行回答
+            // 构建 Jmanus 助手的系统提示词
+            String systemPrompt = buildJmanusSystemPrompt();
+            
+            // 以 Jmanus 助手的身份回答
             String answer = chatClient.prompt()
+                    .system(systemPrompt)
                     .user(message)
                     .call()
                     .content();
             
-            log.info("✅ AI回答生成完成，长度: {}", answer != null ? answer.length() : 0);
+            log.info("✅ Jmanus 助手回答生成完成，长度: {}", answer != null ? answer.length() : 0);
             
             // 通过SSE广播AI的回答
             sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "assistant", answer));
@@ -267,7 +275,7 @@ public class ChatController {
             // 返回成功响应
             Map<String, Object> response = new HashMap<>();
             response.put("status", "completed");
-            response.put("message", "Simple question answered directly");
+            response.put("message", "Simple question answered by Jmanus assistant");
             response.put("answer", answer);
             response.put("isSimpleQuestion", true);
             
@@ -276,18 +284,30 @@ public class ChatController {
         } catch (Exception e) {
             log.error("处理简单问题时出错", e);
             
-            // 返回默认回复
-            String fallbackAnswer = "您好！我是智能助手，很高兴为您服务。请问有什么可以帮助您的？";
+            // 返回默认回复（保持 Jmanus 身份）
+            String fallbackAnswer = "您好！我是 Jmanus，很高兴为您服务。请问有什么可以帮助您的？";
             sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "assistant", fallbackAnswer));
             
             Map<String, Object> response = new HashMap<>();
             response.put("status", "completed");
-            response.put("message", "Fallback answer provided");
+            response.put("message", "Fallback answer provided by Jmanus");
             response.put("answer", fallbackAnswer);
             response.put("isSimpleQuestion", true);
             
             return ResponseEntity.ok(response);
         }
+    }
+    
+    /**
+     * 构建 Jmanus 助手的系统提示词
+     * 使用 PromptService 从数据库加载标准提示词
+     * @return Jmanus 助手的人设描述
+     */
+    private String buildJmanusSystemPrompt() {
+        return promptService.renderPrompt(
+            PromptEnum.PLANNING_JMANUS_SIMPLE_CHAT.getPromptName(), 
+            Map.of()
+        );
     }
 }
 
