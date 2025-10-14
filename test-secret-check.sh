@@ -52,7 +52,7 @@ VIOLATIONS=()
 # Test the specific files that were causing issues
 echo "📁 Testing specific files..."
 
-# Test application-mysql.yml
+# Test application-dev.yml
 if [ -f "src/main/resources/application-mysql.yml" ]; then
   echo "Testing application-mysql.yml..."
   if grep -qiE "mysql[_-]?password" "src/main/resources/application-mysql.yml" 2>/dev/null; then

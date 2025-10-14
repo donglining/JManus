@@ -46,7 +46,7 @@ public class ConversationMessage {
 	private Date createTime;
 
 	@ManyToOne(fetch = FetchType.LAZY)
-	@JoinColumn(name = "conversation_id", referencedColumnName = "conversationId")
+	@JoinColumn(name = "conversation_id", referencedColumnName = "conversationId", foreignKey = @ForeignKey(ConstraintMode.NO_CONSTRAINT))
 	private MemoryEntity memoryEntity;
 
 	public enum MessageType {

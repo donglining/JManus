@@ -132,7 +132,7 @@ public class PlanningCoordinator {
 			return executionFuture.thenCompose(result -> {
 				try {
 					PlanExecutionResult processedResult = planFinalizer.handlePostExecution(context, result);
-					jmanusEventPublisher.publish(new PlanExecutionEvent(processedResult));
+					jmanusEventPublisher.publish(new PlanExecutionEvent(currentPlanId,processedResult));
 					return CompletableFuture.completedFuture(processedResult);
 				}
 				catch (Exception e) {
@@ -216,7 +216,7 @@ public class PlanningCoordinator {
 			return executionFuture.thenCompose(result -> {
 				try {
 					PlanExecutionResult processedResult = planFinalizer.handlePostExecution(context, result);
-					jmanusEventPublisher.publish(new PlanExecutionEvent(processedResult));
+					jmanusEventPublisher.publish(new PlanExecutionEvent(currentPlanId,processedResult));
 					return CompletableFuture.completedFuture(processedResult);
 				}
 				catch (Exception e) {

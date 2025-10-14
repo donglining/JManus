@@ -5,10 +5,11 @@ import com.alibaba.cloud.ai.manus.tool.FormInputTool;
 public class FormToolCallEvent implements JmanusEvent {
 
 	private FormInputTool.UserFormInput userFormInput;
-
+	private String planId;
 	private long createTime;	
 
-	public FormToolCallEvent(FormInputTool.UserFormInput userFormInput) {
+	public FormToolCallEvent(String planId,FormInputTool.UserFormInput userFormInput) {
+		this.planId = planId;
 		this.userFormInput = userFormInput;
 		this.createTime = System.currentTimeMillis();
 	}
@@ -19,6 +20,10 @@ public class FormToolCallEvent implements JmanusEvent {
 
 	public long getCreateTime() {
 		return createTime;
+	}
+
+	public String getPlanId() {
+		return planId;
 	}
 
 }

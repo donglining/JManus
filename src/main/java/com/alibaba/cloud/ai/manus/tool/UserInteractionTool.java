@@ -253,9 +253,9 @@ public class UserInteractionTool extends AbstractBaseTool<UserInteractionTool.Us
 
 		setInputState(InputState.AWAITING_USER_INPUT);
 		
-		jmanusEventPublisher.publish(new UserInteractionCallEvent(userInteractionInput));
+		jmanusEventPublisher.publish(new UserInteractionCallEvent(currentPlanId, userInteractionInput));
 		
-		resultFuture = new CompletableFuture<Object>();
+		resultFuture = new CompletableFuture<>();
 		// Return form definition as a structured result
 		try {
 			Object result = resultFuture.get(60, TimeUnit.SECONDS);

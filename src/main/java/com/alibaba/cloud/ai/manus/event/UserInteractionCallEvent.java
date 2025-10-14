@@ -4,11 +4,13 @@ import com.alibaba.cloud.ai.manus.tool.UserInteractionTool;
 
 public class UserInteractionCallEvent implements JmanusEvent {
 
+	private String planId;
 	private UserInteractionTool.UserInteractionInput userInteractionInput;
 
 	private long createTime;
 
-	public UserInteractionCallEvent(UserInteractionTool.UserInteractionInput userInteractionInput) {
+	public UserInteractionCallEvent(String planId, UserInteractionTool.UserInteractionInput userInteractionInput) {
+		this.planId = planId;
 		this.userInteractionInput = userInteractionInput;
 		this.createTime = System.currentTimeMillis();
 	}
@@ -19,6 +21,10 @@ public class UserInteractionCallEvent implements JmanusEvent {
 
 	public long getCreateTime() {
 		return createTime;
+	}
+
+	public String getPlanId() {
+		return planId;
 	}
 
 }

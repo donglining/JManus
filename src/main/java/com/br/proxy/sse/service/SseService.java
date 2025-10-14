@@ -3,8 +3,10 @@ package com.br.proxy.sse.service;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.springframework.scheduling.annotation.Scheduled;
@@ -19,6 +21,7 @@ import cn.hutool.core.util.StrUtil;
 @Service
 public class SseService {
     private static final Map<String, SseEmitter> emitters = new ConcurrentHashMap<>();
+    private static final Map<String, ConcurrentLinkedQueue<String>> userSessionsMap = new ConcurrentHashMap<>();
 
     private final AtomicLong idGenerator = new AtomicLong(0);
 
@@ -26,13 +29,13 @@ public class SseService {
         return StrUtil.fillBefore(String.valueOf(idGenerator.getAndIncrement()), '0', 10);
     }
 
-    public SseEmitter getSseEmitter(String sessionId) {
+    public SseEmitter getSseEmitter(String sessionId, String userId) {
         System.out.println("sessionId = " + sessionId);
         SseEmitter emitter = emitters.get(sessionId);
         if (emitter != null && sendHeartbeat(emitter)) {
             return emitter;
         }
-        return newSseEmitter(sessionId);
+        return newSseEmitter(sessionId, userId);
     }
 
     @Scheduled(fixedRate = 30000) // 每30秒发送一次心跳
@@ -61,10 +64,10 @@ public class SseService {
         }
     }
 
-    public SseEmitter newSseEmitter(String sessionId) {
+    public SseEmitter newSseEmitter(String sessionId,String userId) {
         SseEmitter emitter = new SseEmitter(0L);
         emitters.put(sessionId, emitter);
-
+        userSessionsMap.computeIfAbsent(userId, k -> new ConcurrentLinkedQueue<>()).add(sessionId);
         emitter.onError((e) -> {
             System.out.println("error");
             emitters.remove(sessionId, emitter);
@@ -80,10 +83,18 @@ public class SseService {
         return emitter;
     }
 
-
-    public <T> void broadcast(ResponseData<T> data) {
+    public <T> void broadcast(String userId,ResponseData<T> data) {
+        Queue<String> sessions = userSessionsMap.get(userId);
+        if (sessions == null || sessions.isEmpty()) {
+            return;
+        }
         List<String> deadEmitters = new ArrayList<>();
-        emitters.forEach((sessionId, emitter) -> {
+        sessions.forEach((sessionId) -> {
+            SseEmitter emitter = emitters.get(sessionId);
+            if (emitter == null) {
+                deadEmitters.add(sessionId);
+                return;
+            }
             try {
                 emitter.send(SseEmitter.event()
                         .id(UUID.randomUUID().toString())
@@ -94,10 +105,11 @@ public class SseService {
                 deadEmitters.add(sessionId);
             }
         });
+        sessions.removeAll(deadEmitters);
         deadEmitters.forEach(emitters::remove);
     }
 
-    public void broadcast(ResponseMessage message) {
-        broadcast(ResponseData.message(message));
+    public void broadcast(String userId,ResponseMessage message) {
+        broadcast(userId,ResponseData.message(message));
     }
 }

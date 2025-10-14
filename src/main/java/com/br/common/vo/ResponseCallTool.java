@@ -6,6 +6,9 @@ public class ResponseCallTool {
     private String toolId;
     private Map<String, Object> parameters;
 
+    public ResponseCallTool() {
+    }
+
     public ResponseCallTool(String toolId,Map<String, Object> parameters) {
         this.toolId = toolId;
         this.parameters = parameters;

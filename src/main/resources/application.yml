@@ -4,9 +4,9 @@ spring:
   config:
     import: classpath:application-database-tool.yml
   application:
-    name: spring-ai-alibaba-openmanus
+    name: aurora
   profiles:
-    active: h2
+    active: ${CONF_ENV:dev}
   main:
     allow-circular-references: true
     lazy-initialization: false
@@ -95,3 +95,4 @@ agent:
   init: true
   # Serialize: fastjson | jackson
   serialize: jackson
+

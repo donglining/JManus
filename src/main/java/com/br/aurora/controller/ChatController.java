@@ -50,11 +50,11 @@ public class ChatController {
     @Autowired
     private SseService sseService;
 
-    @PostMapping("/chat")
+    @PostMapping("/chat1")
     @CrossOrigin(origins = "*")
     public ResponseEntity<Map<String, Object>> handleChat(@RequestParam String sessionId, @RequestBody String message) {
         String planTemplateId = "default-plan-id-001000222";
-        sseService.broadcast(ResponseMessage.text(sseService.generateId(), "user", message));
+        sseService.broadcast("lining.dong",ResponseMessage.text(sseService.generateId(), "user", message));
         try {
             String conversationId = memoryService.generateConversationId();
 

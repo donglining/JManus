@@ -380,7 +380,7 @@ public class FormInputTool extends AbstractBaseTool<FormInputTool.UserFormInput>
 		}
 		setInputState(InputState.AWAITING_USER_INPUT);
 
-		jmanusEventPublisher.publish(new FormToolCallEvent(formInput));
+		jmanusEventPublisher.publish(new FormToolCallEvent(currentPlanId,formInput));
 		// Return form definition as a structured result
 		try {
 			String formJson = objectMapper.writeValueAsString(formInput);

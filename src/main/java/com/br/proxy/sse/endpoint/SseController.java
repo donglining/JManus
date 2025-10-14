@@ -4,17 +4,14 @@ import java.util.HashMap;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.CrossOrigin;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.alibaba.cloud.ai.manus.tool.UserInteractionTool;
 import com.br.common.vo.ResponseCallTool;
 import com.br.common.vo.ResponseMessage;
+import com.br.common.publisher.EventPublisher;
 import com.br.proxy.sse.service.SseService;
 import com.br.proxy.sse.vo.ResponseData;
 
@@ -24,19 +21,29 @@ public class SseController {
 
     @Autowired
     private SseService sseService;
+    @Autowired
+    private EventPublisher messagePublisher;
 
     @GetMapping("/sse")
     @CrossOrigin(origins = "*")
     public SseEmitter handleSse(String sessionId) {
-        return sseService.getSseEmitter(sessionId);
+        String userId = "lining.dong";
+        return sseService.getSseEmitter(sessionId,userId);
     }
 
     @PostMapping("/sendMessage")
     @CrossOrigin(origins = "*")
     public void sendMessage(@RequestBody String message) {
         System.out.println("message: " + message);
-        sseService.broadcast(ResponseMessage.text(sseService.generateId(), "user", message));
-        sseService.broadcast(ResponseMessage.text(sseService.generateId(), "assistant", message));
+        sseService.broadcast("lining.dong",ResponseMessage.text(sseService.generateId(), "user", message));
+        sseService.broadcast("lining.dong",ResponseMessage.text(sseService.generateId(), "assistant", message));
+    }
+
+    @PostMapping("/chat")
+    @CrossOrigin(origins = "*")
+    public ResponseEntity<Map<String, Object>> handleChat(@RequestParam String sessionId, @RequestBody String message) {
+        messagePublisher.publishRequestMessage("lining.dong", message);
+        return ResponseEntity.ok(new HashMap<>());
     }
 
     @PostMapping("/callTool")
@@ -45,8 +52,8 @@ public class SseController {
         System.out.println("toolId: " + toolId);
         Map<String, Object> parameters = new HashMap<>();
         parameters.put("name", "testName");
-        sseService.broadcast(ResponseMessage.text(sseService.generateId(), "assistant", "调用工具中..."));
-        sseService.broadcast(ResponseData.callTool(new ResponseCallTool(toolId, parameters)));
+        sseService.broadcast("lining.dong",ResponseMessage.text(sseService.generateId(), "assistant", "调用工具中..."));
+        sseService.broadcast("lining.dong",ResponseData.callTool(new ResponseCallTool(toolId, parameters)));
     }
 
 
@@ -56,7 +63,7 @@ public class SseController {
         if (UserInteractionTool.resultFuture != null) {
             UserInteractionTool.resultFuture.complete(result);
         }
-        sseService.broadcast(ResponseMessage.text(sseService.generateId(), "assistant", "调用工具完成"));
+        sseService.broadcast("lining.dong",ResponseMessage.text(sseService.generateId(), "assistant", "调用工具完成"));
     }
 
 }
