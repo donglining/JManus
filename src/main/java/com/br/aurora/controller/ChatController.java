@@ -11,11 +11,10 @@ import com.alibaba.cloud.ai.manus.runtime.service.PlanningCoordinator;
 import com.alibaba.cloud.ai.manus.workspace.conversation.entity.vo.Memory;
 import com.alibaba.cloud.ai.manus.workspace.conversation.service.MemoryService;
 import com.alibaba.cloud.ai.manus.llm.LlmService;
-import com.alibaba.cloud.ai.manus.prompt.service.PromptService;
-import com.alibaba.cloud.ai.manus.prompt.model.enums.PromptEnum;
 import com.br.aurora.service.PlanMatchingService;
 import com.br.aurora.service.UserPlanService;
 import com.br.aurora.service.UserInfoService;
+import com.br.aurora.service.PersonalizedPromptService;
 import com.br.aurora.context.UserContext;
 import com.br.aurora.context.UserContextHolder;
 import com.br.common.vo.ResponseMessage;
@@ -70,9 +69,9 @@ public class ChatController {
     @Lazy
     private LlmService llmService;
     @Autowired
-    private PromptService promptService;
-    @Autowired
     private UserInfoService userInfoService;
+    @Autowired
+    private PersonalizedPromptService personalizedPromptService;
 
     @PostMapping("/chat")
     @CrossOrigin(origins = "*")
@@ -271,8 +270,8 @@ public class ChatController {
             
             ChatClient chatClient = llmService.getDiaChatClient();
             
-            // 构建 Jmanus 助手的系统提示词
-            String systemPrompt = buildJmanusSystemPrompt();
+            // 使用 PersonalizedPromptService 构建个性化提示词
+            String systemPrompt = personalizedPromptService.buildJmanusSystemPrompt();
             log.info("提示词："+systemPrompt);
 
             // 以 Jmanus 助手的身份回答
@@ -311,40 +310,6 @@ public class ChatController {
             
             return ResponseEntity.ok(response);
         }
-    }
-    
-    /**
-     * 构建 Jmanus 助手的系统提示词（包含用户上下文信息）
-     * 使用 PromptService 从数据库加载标准提示词，并注入当前用户信息
-     * @return Jmanus 助手的个性化人设描述
-     */
-    private String buildJmanusSystemPrompt() {
-        // 从 ThreadLocal 获取当前用户上下文
-        UserContext userContext = UserContextHolder.getContext();
-        
-        // 如果没有用户上下文，使用默认值
-        if (userContext == null) {
-            userContext = UserContext.getDefault("unknown");
-            log.warn("⚠️ 未找到用户上下文，使用默认值");
-        }
-        
-        // 构建变量 Map，用于替换提示词中的占位符
-        Map<String, Object> variables = new HashMap<>();
-        variables.put("userId", userContext.getUserId());
-        variables.put("userName", userContext.getUserName());
-        variables.put("userRole", userContext.getUserRole());
-        variables.put("userDepartment", userContext.getUserDepartment());
-        
-        log.debug("📝 构建个性化提示词，用户: {}, 角色: {}, 部门: {}", 
-                userContext.getUserName(), 
-                userContext.getUserRole(), 
-                userContext.getUserDepartment());
-        
-        // 使用 PromptService 渲染提示词（自动替换占位符）
-        return promptService.renderPrompt(
-            PromptEnum.PLANNING_JMANUS_SIMPLE_CHAT.getPromptName(), 
-            variables
-        );
     }
 }
 
