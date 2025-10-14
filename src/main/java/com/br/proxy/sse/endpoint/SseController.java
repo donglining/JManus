@@ -51,13 +51,13 @@ public class SseController {
         return ResponseEntity.ok().build();
     }
 
-    @PostMapping("/chat")
+    @PostMapping("/chat-simple")
     @CrossOrigin(origins = "*")
-    public ResponseEntity<Map<String, Object>> handleChat(
+    public ResponseEntity<Map<String, Object>> handleChatSimple(
             @RequestParam String sessionId,
             @RequestParam(required = false, defaultValue = "default-user") String userId,
             @RequestBody String message) {
-        log.info("Chat request: sessionId={}, userId={}", sessionId, userId);
+        log.info("Simple chat request: sessionId={}, userId={}", sessionId, userId);
         messagePublisher.publishRequestMessage(userId, message);
         return ResponseEntity.ok(new HashMap<>());
     }

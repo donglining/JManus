@@ -10,6 +10,7 @@ import com.alibaba.cloud.ai.manus.runtime.service.PlanIdDispatcher;
 import com.alibaba.cloud.ai.manus.runtime.service.PlanningCoordinator;
 import com.alibaba.cloud.ai.manus.workspace.conversation.entity.vo.Memory;
 import com.alibaba.cloud.ai.manus.workspace.conversation.service.MemoryService;
+import com.br.aurora.service.PlanMatchingService;
 import com.br.aurora.service.UserPlanService;
 import com.br.common.vo.ResponseMessage;
 import com.br.proxy.sse.service.SseService;
@@ -55,18 +56,31 @@ public class ChatController {
     private SseService sseService;
     @Autowired
     private UserPlanService userPlanService;
+    @Autowired
+    private PlanMatchingService planMatchingService;
 
-    @PostMapping("/chat1")
+    @PostMapping("/chat")
     @CrossOrigin(origins = "*")
     public ResponseEntity<Map<String, Object>> handleChat(
             @RequestParam String sessionId, 
             @RequestParam(required = false, defaultValue = "default-user") String userId,
             @RequestBody String message) {
-        String planTemplateId = "default-plan-id-001000222";
         
         // 广播用户消息
         sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "user", message));
+        
         try {
+            // AI智能匹配计划模版
+            String planTemplateId = planMatchingService.intelligentPlanMatching(message);
+            
+            // 如果没有匹配到模板，使用默认模板或返回错误
+            if (planTemplateId == null || planTemplateId.trim().isEmpty()) {
+                log.warn("❌ 未找到匹配的计划模板，使用默认模板");
+                planTemplateId = "default-plan-id-001000222";
+            } else {
+                log.info("✅ AI智能匹配成功，使用模板: {}", planTemplateId);
+            }
+            
             String conversationId = memoryService.generateConversationId();
 
             String query = "Execute plan template: " + planTemplateId;
@@ -105,12 +119,9 @@ public class ChatController {
             return ResponseEntity.ok(response);
 
         } catch (Exception e) {
-            log.error("Failed to start plan execution for tool: {} with planTemplateId: {}", planTemplateId,
-                    planTemplateId, e);
+            log.error("Failed to start plan execution", e);
             Map<String, Object> errorResponse = new HashMap<>();
             errorResponse.put("error", "Failed to start plan execution: " + e.getMessage());
-            errorResponse.put("toolName", planTemplateId);
-            errorResponse.put("planTemplateId", planTemplateId);
             return ResponseEntity.internalServerError().body(errorResponse);
         }
     }
