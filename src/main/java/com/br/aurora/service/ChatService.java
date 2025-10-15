@@ -213,12 +213,16 @@ public class ChatService {
         variables.put("entryTime", userContext.getEntryTime() != null ? userContext.getEntryTime() : "");
         variables.put("leaveStatusDesc", userContext.getLeaveStatusDesc());
         variables.put("leaveTime", userContext.getLeaveTime() != null ? userContext.getLeaveTime() : "");
+        // 系统时间信息
+        variables.put("currentDate", getCurrentDate());
+        variables.put("currentDateTime", getCurrentDateTime());
         
-        log.debug("📝 构建个性化提示词，用户: {} ({}), 部门: {}, 上级: {}", 
+        log.info("📝 构建个性化提示词，用户: {} ({}), 部门: {}, 上级: {}, 当前日期: {}", 
                 userContext.getUserName(), 
                 userContext.getJobNumber(),
                 userContext.getWholeName(), 
-                userContext.getSuperiorName());
+                userContext.getSuperiorName(),
+                getCurrentDate());
         
         // 使用 PromptService 渲染提示词（自动替换占位符）
         return promptService.renderPrompt(
@@ -264,13 +268,17 @@ public class ChatService {
         variables.put("entryTime", userContext.getEntryTime() != null ? userContext.getEntryTime() : "");
         variables.put("leaveStatusDesc", userContext.getLeaveStatusDesc());
         variables.put("leaveTime", userContext.getLeaveTime() != null ? userContext.getLeaveTime() : "");
+        // 系统时间信息
+        variables.put("currentDate", getCurrentDate());
+        variables.put("currentDateTime", getCurrentDateTime());
         // 知识库内容
         variables.put("knowledgeContent", knowledgeAnswer);
         
-        log.debug("📝 构建知识库提示词，用户: {} ({}), 部门: {}, 知识库内容长度: {}", 
+        log.debug("📝 构建知识库提示词，用户: {} ({}), 部门: {}, 当前日期: {}, 知识库内容长度: {}", 
                 userContext.getUserName(), 
                 userContext.getJobNumber(),
                 userContext.getWholeName(),
+                getCurrentDate(),
                 knowledgeAnswer != null ? knowledgeAnswer.length() : 0);
         
         // 使用 PromptService 渲染提示词（自动替换占位符）
@@ -297,6 +305,25 @@ public class ChatService {
         response.put("isSimpleQuestion", true);
         
         return ResponseEntity.ok(response);
+    }
+    
+    /**
+     * 获取当前日期（格式：yyyy-MM-dd）
+     * @return 当前日期字符串
+     */
+    private String getCurrentDate() {
+        return java.time.LocalDate.now().toString();
+    }
+    
+    /**
+     * 获取当前日期时间（格式：yyyy-MM-dd HH:mm:ss）
+     * @return 当前日期时间字符串
+     */
+    private String getCurrentDateTime() {
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        java.time.format.DateTimeFormatter formatter = 
+            java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        return now.format(formatter);
     }
 }
 
