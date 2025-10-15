@@ -1,0 +1,71 @@
+package com.br.config;
+
+import com.br.tool.cybertron.ConnectionPool;
+import com.br.tool.cybertron.PoolConfig;
+import lombok.Getter;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import jakarta.annotation.PreDestroy;
+
+/**
+ * 赛博坦知识库配置
+ * 管理 WebSocket 连接池和相关配置
+ */
+@Slf4j
+@Getter
+@Configuration
+public class CybertronConfig {
+    
+    @Value("${cybertron.websocket.url:wss://www.cybotstar.cn/openapi/v1/ws/dialog/}")
+    private String websocketUrl;
+    
+    @Value("${cybertron.robot.key}")
+    private String robotKey;
+    
+    @Value("${cybertron.robot.token}")
+    private String robotToken;
+    
+    @Value("${cybertron.segment.code:default-segment}")
+    private String segmentCode;
+    
+    @Value("${cybertron.timeout:30}")
+    private int timeoutSeconds;
+    
+    private ConnectionPool connectionPool;
+    
+    /**
+     * 创建 WebSocket 连接池
+     */
+    @Bean
+    public ConnectionPool connectionPool() {
+        log.info("🔌 正在初始化赛博坦 WebSocket 连接池...");
+        log.info("📡 WebSocket URL: {}", websocketUrl);
+        
+        PoolConfig config = new PoolConfig(websocketUrl);
+        // 禁用 JMX 以避免 MBean 注册冲突
+        config.setJmxEnabled(false);
+        connectionPool = new ConnectionPool(config);
+        
+        log.info("✅ 赛博坦 WebSocket 连接池初始化完成");
+        return connectionPool;
+    }
+    
+    /**
+     * 应用关闭时优雅地关闭连接池
+     */
+    @PreDestroy
+    public void cleanup() {
+        if (connectionPool != null) {
+            try {
+                log.info("🔌 正在关闭赛博坦 WebSocket 连接池...");
+                connectionPool.close();
+                log.info("✅ 赛博坦 WebSocket 连接池已关闭");
+            } catch (Exception e) {
+                log.error("❌ 关闭赛博坦 WebSocket 连接池时出错", e);
+            }
+        }
+    }
+}

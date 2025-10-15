@@ -26,3 +26,14 @@ proxy:
   username: spehr
   password: Pm82kkaU
   nonProxyHosts: localhost|127.0.0.1|*.brapp.com|10.*|192.168.*  # 不使用代理的主机列表，移除*.100credit.cn使其走代理
+
+# 赛博坦知识库配置
+cybertron:
+  websocket:
+    url: wss://www.cybotstar.cn/openapi/v1/ws/dialog/
+  robot:
+    key: xgaSk%2Fn8e2%2B1fpzxEkYX193a%2Bt4%3D
+    token: MTc0ODU5NTE4NDQzNwo2M1QwbWJNeDBndUhYaWl4S21ndzdTazUzZm89
+  segment:
+    code: 123456787
+  timeout: 30  # 查询超时时间（秒）

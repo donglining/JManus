@@ -29,18 +29,14 @@ import java.io.IOException;
 @EnableScheduling
 @EnableJpaRepositories(basePackages = { "com.alibaba.cloud.ai.manus" })
 @EntityScan(basePackages = { "com.alibaba.cloud.ai.manus", "com.br.aurora", "com.br.common" , "com.br.proxy"})
-@ComponentScan(basePackages = { "com.alibaba.cloud.ai.manus", "com.br.aurora", "com.br.common" , "com.br.proxy"})
+@ComponentScan(basePackages = { "com.alibaba.cloud.ai.manus", "com.br.aurora", "com.br.common" , "com.br.proxy", "com.br.config"})
 public class OpenManusSpringBootApplication {
 
 	public static void main(String[] args) throws IOException, InterruptedException {
-		if (args != null && args.length >= 1 && args[0].equals("playwright-init")) {
-//			Playwright.create();
-			System.out.println("Playwright init finished");
-			System.exit(0);
-		}
-		else {
+
+
 			SpringApplication.run(OpenManusSpringBootApplication.class, args);
-		}
+
 	}
 
 }
