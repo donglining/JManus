@@ -128,5 +128,27 @@ public class CybertronService {
     public String query(String question) {
         return query(question, "system-user");
     }
+    
+    /**
+     * 判断赛博坦的回答是否来自知识库检索
+     * 如果答案中包含"知识来源"标记，说明是从知识库中检索到的内容
+     * 否则只是大模型的通用回答，不算真正的知识库答案
+     * 
+     * @param answer 赛博坦的回答
+     * @return true 表示是真正的知识库答案，false 表示只是通用回答
+     */
+    public boolean isValidKnowledgeAnswer(String answer) {
+        if (answer == null || answer.trim().isEmpty()) {
+            return false;
+        }
+        
+        // 检查是否包含知识来源标记
+        // 可能的标记格式：知识来源、知识来源：、来源：等
+        return answer.contains("知识来源") || 
+               answer.contains("知识库来源") ||
+               answer.contains("参考来源") ||
+               answer.contains("来源：") ||
+               answer.contains("引用来源");
+    }
 }
 

@@ -67,11 +67,11 @@ public class ChatController {
                 log.info("📚 步骤1: 优先查询赛博坦知识库...");
                 String knowledgeAnswer = cybertronService.query(message, userId);
                 
-                // 判断知识库是否返回了有效答案
+                // 判断是否是真正的知识库答案（包含"知识来源"标记）
                 if (knowledgeAnswer != null && !knowledgeAnswer.trim().isEmpty() 
-                    && knowledgeAnswer.length() > 10) {  // 假设有效答案长度大于10个字符
+                    && cybertronService.isValidKnowledgeAnswer(knowledgeAnswer)) {
                     
-                    log.info("✅ 知识库返回有效答案，直接返回结果");
+                    log.info("✅ 知识库检索到相关内容（包含知识来源标记），直接返回结果");
                     
                     // 广播知识库答案
                     sseService.broadcast(userId, ResponseMessage.text(
@@ -90,11 +90,11 @@ public class ChatController {
                     return ResponseEntity.ok(response);
                 }
                 
-                log.info("⚠️ 知识库未返回有效答案，继续后续流程");
+                log.info("⚠️ 知识库未检索到相关内容（无知识来源标记），继续AI智能匹配流程");
                 
             } catch (Exception kbException) {
                 // 知识库查询失败，记录日志但不中断流程
-                log.warn("⚠️ 知识库查询失败，继续后续流程: {}", kbException.getMessage());
+                log.warn("⚠️ 知识库查询失败，继续AI智能匹配流程: {}", kbException.getMessage());
             }
             
             // 4. 知识库无答案时，AI智能判断问题类型
