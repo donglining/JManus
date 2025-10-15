@@ -44,7 +44,9 @@ public enum PromptEnum {
 	PLANNING_TEMPLATE_MATCHING("PLANNING_TEMPLATE_MATCHING", MessageType.SYSTEM, PromptType.PLANNING, true,
 			"planning/template-matching.txt"),
 	PLANNING_JMANUS_SIMPLE_CHAT("PLANNING_JMANUS_SIMPLE_CHAT", MessageType.SYSTEM, PromptType.PLANNING, true,
-			"planning/jmanus-simple-chat.txt");
+			"planning/jmanus-simple-chat.txt"),
+	PLANNING_KNOWLEDGE_BASE_ANSWER("PLANNING_KNOWLEDGE_BASE_ANSWER", MessageType.SYSTEM, PromptType.PLANNING, true,
+			"planning/knowledge-base-answer.txt");
 
 	private String promptName;
 

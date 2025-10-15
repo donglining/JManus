@@ -35,6 +35,63 @@ public class ChatService {
     @Autowired
     private SseService sseService;
     
+    @Autowired
+    private PlanService planService;
+    
+    @Autowired
+    private CybertronService cybertronService;
+    
+    /**
+     * 处理聊天请求的主要流程
+     * @param message 用户消息
+     * @param userId 用户ID
+     * @return 响应结果
+     */
+    public ResponseEntity<Map<String, Object>> processChat(String message, String userId) {
+        log.info("开始处理聊天请求，用户: {}", userId);
+        
+        // 1. 优先查询赛博坦知识库
+        try {
+            log.info("步骤1: 优先查询赛博坦知识库...");
+            String knowledgeAnswer = cybertronService.query(message, userId);
+            
+            // 判断是否是真正的知识库答案（包含"知识来源"标记）
+            if (knowledgeAnswer != null && !knowledgeAnswer.trim().isEmpty() 
+                && cybertronService.isValidKnowledgeAnswer(knowledgeAnswer)) {
+                
+                log.info("知识库检索到相关内容（包含知识来源标记），通过AI重新组织回答");
+                return handleKnowledgeBaseAnswer(message, knowledgeAnswer, userId);
+            }
+            
+            log.info("知识库未检索到相关内容（无知识来源标记），继续AI智能匹配流程");
+            
+        } catch (Exception kbException) {
+            // 知识库查询失败，记录日志但不中断流程
+            log.warn("知识库查询失败，继续AI智能匹配流程: {}", kbException.getMessage());
+        }
+        
+        // 2. 知识库无答案时，AI智能判断问题类型
+        log.info("步骤2: 进行AI智能匹配...");
+        String planTemplateId = planService.intelligentPlanMatching(message);
+        
+        // 3. 根据匹配结果路由到不同的处理逻辑
+        if ("SIMPLE_QUESTION".equals(planTemplateId)) {
+            // 简单问题 - 直接AI回答
+            log.info("识别为简单问题，直接使用AI回答");
+            return handleSimpleQuestion(message, userId);
+        }
+        
+        if (planTemplateId == null || planTemplateId.trim().isEmpty()) {
+            // 未匹配到模板 - 返回友好提示
+            log.info("未匹配到合适的计划模板");
+            return planService.handleNoTemplateMatch(userId);
+        }
+        
+        // 4. 复杂问题 - 执行智能计划模板
+        log.info("识别为复杂问题，执行计划模板: {}", planTemplateId);
+        return planService.executePlan(planTemplateId, message, userId);
+    }
+    
     /**
      * 处理简单问题 - 生成个性化 AI 回答
      * @param message 用户消息
@@ -77,6 +134,50 @@ public class ChatService {
     }
     
     /**
+     * 处理知识库答案 - 基于知识库内容生成个性化 AI 回答
+     * @param userQuestion 用户原始问题
+     * @param knowledgeAnswer 知识库返回的答案
+     * @param userId 用户ID
+     * @return 响应结果
+     */
+    public ResponseEntity<Map<String, Object>> handleKnowledgeBaseAnswer(
+            String userQuestion, String knowledgeAnswer, String userId) {
+        try {
+            log.info("📚 开始基于知识库内容生成个性化 AI 回答...");
+            
+            // 构建知识库回答的系统提示词
+            String systemPrompt = buildKnowledgeBasePrompt(knowledgeAnswer);
+            
+            // 调用 AI 生成回答
+            ChatClient chatClient = llmService.getDiaChatClient();
+            String answer = chatClient.prompt()
+                    .system(systemPrompt)
+                    .user(userQuestion)
+                    .call()
+                    .content();
+            
+            log.info("✅ 基于知识库的 AI 回答生成完成，长度: {}", answer != null ? answer.length() : 0);
+            
+            // 通过SSE广播AI的回答
+            sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "assistant", answer));
+            
+            // 返回成功响应
+            Map<String, Object> response = new HashMap<>();
+            response.put("status", "completed");
+            response.put("message", "Answer generated based on knowledge base");
+            response.put("answer", answer);
+            response.put("source", "cybertron_knowledge_base");
+            response.put("isKnowledgeBase", true);
+            
+            return ResponseEntity.ok(response);
+            
+        } catch (Exception e) {
+            log.error("❌ 处理知识库答案时出错", e);
+            return handleError(userId);
+        }
+    }
+    
+    /**
      * 构建包含用户上下文的个性化提示词
      * @return 个性化提示词内容
      */
@@ -104,6 +205,39 @@ public class ChatService {
         // 使用 PromptService 渲染提示词（自动替换占位符）
         return promptService.renderPrompt(
             PromptEnum.PLANNING_JMANUS_SIMPLE_CHAT.getPromptName(), 
+            variables
+        );
+    }
+    
+    /**
+     * 构建知识库回答的系统提示词
+     * @param knowledgeAnswer 知识库返回的原始答案
+     * @return 知识库回答的系统提示词
+     */
+    private String buildKnowledgeBasePrompt(String knowledgeAnswer) {
+        // 从 ThreadLocal 获取当前用户上下文
+        UserContext userContext = UserContextHolder.getContext();
+        
+        if (userContext == null) {
+            userContext = UserContext.getDefault("unknown");
+            log.warn("⚠️ 未找到用户上下文，使用默认值");
+        }
+        
+        // 构建变量 Map，用于替换提示词中的占位符
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("userId", userContext.getUserId());
+        variables.put("userName", userContext.getUserName());
+        variables.put("userRole", userContext.getUserRole());
+        variables.put("userDepartment", userContext.getUserDepartment());
+        variables.put("knowledgeContent", knowledgeAnswer);  // 添加知识库内容
+        
+        log.debug("📝 构建知识库提示词，用户: {}, 知识库内容长度: {}", 
+                userContext.getUserName(), 
+                knowledgeAnswer != null ? knowledgeAnswer.length() : 0);
+        
+        // 使用 PromptService 渲染提示词（自动替换占位符）
+        return promptService.renderPrompt(
+            PromptEnum.PLANNING_KNOWLEDGE_BASE_ANSWER.getPromptName(), 
             variables
         );
     }
