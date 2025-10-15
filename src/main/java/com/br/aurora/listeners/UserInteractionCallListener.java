@@ -12,7 +12,7 @@ import com.alibaba.cloud.ai.manus.event.JmanusListener;
 import com.alibaba.cloud.ai.manus.event.UserInteractionCallEvent;
 import com.alibaba.cloud.ai.manus.tool.UserInteractionTool;
 import com.alibaba.cloud.ai.manus.tool.UserInteractionTool.UserInteractionInput;
-import com.br.aurora.service.UserPlanService;
+import com.br.aurora.service.PlanService;
 import com.br.common.publisher.EventPublisher;
 import com.br.common.vo.ResponseCallTool;
 
@@ -26,14 +26,15 @@ public class UserInteractionCallListener implements JmanusListener<UserInteracti
 
     @Autowired
     private EventPublisher messagePublisher;
+    
     @Autowired
-    private UserPlanService userPlanService;
+    private PlanService planService;
 
     @Override
     public void onEvent(UserInteractionCallEvent event) {
         UserInteractionInput userInteractionInput = event.getUserInteractionInput();
         String planId = event.getPlanId();
-        String userId = userPlanService.queryUserByPlanId(planId);
+        String userId = planService.getUserIdByPlanId(planId);
         String formId = userInteractionInput.getFormId();
         List<UserInteractionTool.ParameterItem> parameters = userInteractionInput.getParameters();
         Map<String, Object> parametersMap = new HashMap<>();

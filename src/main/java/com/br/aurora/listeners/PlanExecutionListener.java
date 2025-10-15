@@ -3,7 +3,7 @@ package com.br.aurora.listeners;
 import com.alibaba.cloud.ai.manus.event.JmanusListener;
 import com.alibaba.cloud.ai.manus.event.PlanExecutionEvent;
 import com.alibaba.cloud.ai.manus.runtime.entity.vo.PlanExecutionResult;
-import com.br.aurora.service.UserPlanService;
+import com.br.aurora.service.PlanService;
 import com.br.common.publisher.EventPublisher;
 
 import lombok.extern.slf4j.Slf4j;
@@ -20,14 +20,15 @@ public class PlanExecutionListener implements JmanusListener<PlanExecutionEvent>
 
     @Autowired
     private EventPublisher messagePublisher;
+    
     @Autowired
-    private UserPlanService userPlanService;
+    private PlanService planService;
 
     @Override
     public void onEvent(PlanExecutionEvent event) {
         PlanExecutionResult planExecutionResult = event.getPlanExecutionResult();
         String planId = event.getPlanId();
-        String userId = userPlanService.queryUserByPlanId(planId);
+        String userId = planService.getUserIdByPlanId(planId);
         
         if (userId == null) {
             log.error("Cannot send plan execution result: userId is null for planId={}", planId);

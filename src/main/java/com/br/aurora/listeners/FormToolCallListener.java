@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 import com.alibaba.cloud.ai.manus.event.JmanusListener;
 import com.alibaba.cloud.ai.manus.event.FormToolCallEvent;
 import com.alibaba.cloud.ai.manus.tool.FormInputTool;
-import com.br.aurora.service.UserPlanService;
+import com.br.aurora.service.PlanService;
 import com.br.common.publisher.EventPublisher;
 import com.br.common.vo.ResponseCallTool;
 
@@ -24,14 +24,15 @@ public class FormToolCallListener implements JmanusListener<FormToolCallEvent> {
 
     @Autowired
     private EventPublisher messagePublisher;
+    
     @Autowired
-    private UserPlanService userPlanService;
+    private PlanService planService;
 
     @Override
     public void onEvent(FormToolCallEvent event) {
         FormInputTool.UserFormInput userFormInput = event.getUserFormInput();
         String planId = event.getPlanId();
-        String userId = userPlanService.queryUserByPlanId(planId);
+        String userId = planService.getUserIdByPlanId(planId);
         Map<String, Object> parametersMap = new HashMap<>();
         parametersMap.put("inputs", userFormInput.getInputs());
         parametersMap.put("description", userFormInput.getDescription());
