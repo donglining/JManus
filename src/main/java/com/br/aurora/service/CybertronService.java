@@ -32,7 +32,7 @@ public class CybertronService {
      * @return 赛博坦的回答
      */
     public String query(String question, String username) {
-        log.info("🔍 开始查询赛博坦知识库，用户: {}, 问题: {}", username, question);
+        log.info("🔍 开始查询赛博坦知识库，系统用户: {}, 问题: {}", username, question);
         
         try (CybertronConnection connection = connectionPool.getConnection()) {
             // 创建 CompletableFuture 等待异步响应
@@ -41,7 +41,8 @@ public class CybertronService {
             // 构建请求消息
             RequestMessage requestMessage = new RequestMessage();
             requestMessage.setQuestion(question);
-            requestMessage.setUsername(username);
+            // 赛博坦知识库使用固定的用户名，与本系统用户无关
+            requestMessage.setUsername("yudong.zhao@brgroup.com");
             requestMessage.setCybertron_robot_key(cybertronConfig.getRobotKey());
             requestMessage.setCybertron_robot_token(cybertronConfig.getRobotToken());
             requestMessage.setSegment_code(cybertronConfig.getSegmentCode());
@@ -52,7 +53,9 @@ public class CybertronService {
                 
                 @Override
                 public void onMessage(WebSocketResponse message) {
-                    log.debug("📨 收到赛博坦消息: {}", message);
+                    log.info("📨 收到赛博坦消息: type={}, content={}", 
+                        message != null ? message.getClass().getSimpleName() : "null", 
+                        message);
                 }
                 
                 @Override
@@ -75,7 +78,10 @@ public class CybertronService {
                 
                 @Override
                 public void onFinish(AnswerData answerData) {
-                    log.info("✅ 赛博坦查询完成");
+                    log.info("✅ 赛博坦查询完成，收到答案: {}", 
+                        answerData != null && answerData.getAnswer() != null 
+                            ? answerData.getAnswer().substring(0, Math.min(100, answerData.getAnswer().length())) + "..." 
+                            : "null");
                     if (future != null && !future.isDone()) {
                         future.complete(answerData);
                     }
