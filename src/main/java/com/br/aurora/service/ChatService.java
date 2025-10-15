@@ -54,7 +54,7 @@ public class ChatService {
         try {
             log.info("步骤1: 优先查询赛博坦知识库...");
             String knowledgeAnswer = cybertronService.query(message, userId);
-            
+
             // 判断是否是真正的知识库答案（包含"知识来源"标记）
             if (knowledgeAnswer != null && !knowledgeAnswer.trim().isEmpty() 
                 && cybertronService.isValidKnowledgeAnswer(knowledgeAnswer)) {
@@ -192,15 +192,33 @@ public class ChatService {
         
         // 构建变量 Map，用于替换提示词中的占位符
         Map<String, Object> variables = new HashMap<>();
+        // 基础信息
         variables.put("userId", userContext.getUserId());
         variables.put("userName", userContext.getUserName());
-        variables.put("userRole", userContext.getUserRole());
-        variables.put("userDepartment", userContext.getUserDepartment());
+        variables.put("userEmail", userContext.getUserEmail() != null ? userContext.getUserEmail() : "");
+        variables.put("jobNumber", userContext.getJobNumber() != null ? userContext.getJobNumber() : "");
+        // 职位信息
+        variables.put("userRole", userContext.getUserRole() != null ? userContext.getUserRole() : "");
+        variables.put("employeeType", userContext.getTypeDesc());
+        // 部门信息
+        variables.put("userDepartment", userContext.getUserDepartment() != null ? userContext.getUserDepartment() : "");
+        variables.put("departmentPath", userContext.getWholeName() != null ? userContext.getWholeName() : "");
+        variables.put("firstDepartment", userContext.getFirstDepOaName() != null ? userContext.getFirstDepOaName() : "");
+        // 上级信息
+        variables.put("superiorName", userContext.getSuperiorName() != null ? userContext.getSuperiorName() : "");
+        // 公司信息
+        variables.put("company", userContext.getCurCompany() != null ? userContext.getCurCompany() : "");
+        variables.put("location", userContext.getBase() != null ? userContext.getBase() : "");
+        // 员工状态信息
+        variables.put("entryTime", userContext.getEntryTime() != null ? userContext.getEntryTime() : "");
+        variables.put("leaveStatusDesc", userContext.getLeaveStatusDesc());
+        variables.put("leaveTime", userContext.getLeaveTime() != null ? userContext.getLeaveTime() : "");
         
-        log.debug("📝 构建个性化提示词，用户: {}, 角色: {}, 部门: {}", 
+        log.debug("📝 构建个性化提示词，用户: {} ({}), 部门: {}, 上级: {}", 
                 userContext.getUserName(), 
-                userContext.getUserRole(), 
-                userContext.getUserDepartment());
+                userContext.getJobNumber(),
+                userContext.getWholeName(), 
+                userContext.getSuperiorName());
         
         // 使用 PromptService 渲染提示词（自动替换占位符）
         return promptService.renderPrompt(
@@ -225,14 +243,34 @@ public class ChatService {
         
         // 构建变量 Map，用于替换提示词中的占位符
         Map<String, Object> variables = new HashMap<>();
+        // 基础信息
         variables.put("userId", userContext.getUserId());
         variables.put("userName", userContext.getUserName());
-        variables.put("userRole", userContext.getUserRole());
-        variables.put("userDepartment", userContext.getUserDepartment());
-        variables.put("knowledgeContent", knowledgeAnswer);  // 添加知识库内容
+        variables.put("userEmail", userContext.getUserEmail() != null ? userContext.getUserEmail() : "");
+        variables.put("jobNumber", userContext.getJobNumber() != null ? userContext.getJobNumber() : "");
+        // 职位信息
+        variables.put("userRole", userContext.getUserRole() != null ? userContext.getUserRole() : "");
+        variables.put("employeeType", userContext.getTypeDesc());
+        // 部门信息
+        variables.put("userDepartment", userContext.getUserDepartment() != null ? userContext.getUserDepartment() : "");
+        variables.put("departmentPath", userContext.getWholeName() != null ? userContext.getWholeName() : "");
+        variables.put("firstDepartment", userContext.getFirstDepOaName() != null ? userContext.getFirstDepOaName() : "");
+        // 上级信息
+        variables.put("superiorName", userContext.getSuperiorName() != null ? userContext.getSuperiorName() : "");
+        // 公司信息
+        variables.put("company", userContext.getCurCompany() != null ? userContext.getCurCompany() : "");
+        variables.put("location", userContext.getBase() != null ? userContext.getBase() : "");
+        // 员工状态信息
+        variables.put("entryTime", userContext.getEntryTime() != null ? userContext.getEntryTime() : "");
+        variables.put("leaveStatusDesc", userContext.getLeaveStatusDesc());
+        variables.put("leaveTime", userContext.getLeaveTime() != null ? userContext.getLeaveTime() : "");
+        // 知识库内容
+        variables.put("knowledgeContent", knowledgeAnswer);
         
-        log.debug("📝 构建知识库提示词，用户: {}, 知识库内容长度: {}", 
+        log.debug("📝 构建知识库提示词，用户: {} ({}), 部门: {}, 知识库内容长度: {}", 
                 userContext.getUserName(), 
+                userContext.getJobNumber(),
+                userContext.getWholeName(),
                 knowledgeAnswer != null ? knowledgeAnswer.length() : 0);
         
         // 使用 PromptService 渲染提示词（自动替换占位符）
