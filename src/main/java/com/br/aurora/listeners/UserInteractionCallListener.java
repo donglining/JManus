@@ -35,6 +35,12 @@ public class UserInteractionCallListener implements JmanusListener<UserInteracti
         UserInteractionInput userInteractionInput = event.getUserInteractionInput();
         String planId = event.getPlanId();
         String userId = planService.getUserIdByPlanId(planId);
+        
+        if (userId == null) {
+            log.error("[UserInteractionCallListener.onEvent] 无法发送用户交互调用: userId为空, planId={}", planId);
+            return;
+        }
+        
         String formId = userInteractionInput.getFormId();
         List<UserInteractionTool.ParameterItem> parameters = userInteractionInput.getParameters();
         Map<String, Object> parametersMap = new HashMap<>();
@@ -44,7 +50,11 @@ public class UserInteractionCallListener implements JmanusListener<UserInteracti
             }
         }
 
-        messagePublisher.publishToolCall(userId, new ResponseCallTool(formId, parametersMap));
+        log.info("[UserInteractionCallListener.onEvent] 发送用户交互工具调用, planId={}, userId={}, formId={}", planId, userId, formId);
+        
+        // 创建 ResponseCallTool 并传入 planId
+        ResponseCallTool callTool = new ResponseCallTool(formId, parametersMap, planId);
+        messagePublisher.publishToolCall(userId, callTool);
     }
 
 }

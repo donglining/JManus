@@ -45,6 +45,8 @@ public class ChatController {
             @RequestBody String message) {
         
         try {
+            log.info("[ChatController.handleChat] 收到聊天请求, 用户: {}, 会话: {}", userId, sessionId);
+            
             // 设置用户上下文
             UserContext userContext = userInfoService.getUserInfo(userId);
             UserContextHolder.setContext(userContext);
@@ -53,10 +55,10 @@ public class ChatController {
             sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "user", message));
             
             // 处理聊天逻辑
-            return chatService.processChat(message, userId);
+            return chatService.processChat(userId, message);
             
         } catch (Exception e) {
-            log.error("❌ 处理聊天请求失败", e);
+            log.error("[ChatController.handleChat] 处理聊天请求失败, 用户: {}", userId, e);
             return ResponseEntity.internalServerError()
                     .body(Map.of("error", "处理请求失败: " + e.getMessage()));
         } finally {

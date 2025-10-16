@@ -88,7 +88,7 @@ public class PlanService {
      */
     public String checkQuestionType(String userQuery) {
         try {
-            log.info("🤔 判断问题类型（SIMPLE/QUERY/ACTION）...");
+            log.info("[PlanService.checkQuestionType] 开始判断问题类型（SIMPLE/QUERY/ACTION）");
             ChatClient chatClient = llmService.getDiaChatClient();
             
             // 使用 PromptService 创建提示词
@@ -119,30 +119,30 @@ public class PlanService {
             
             String responseContent = streamResult.getEffectiveText();
             
-            log.info("🎯 问题类型判断结果: \"{}\"", responseContent);
+            log.info("[PlanService.checkQuestionType] AI返回结果: \"{}\"", responseContent);
             
             // 解析响应（三分类）
             if (responseContent != null) {
                 String trimmed = responseContent.trim().toUpperCase();
                 
                 if (trimmed.contains("SIMPLE")) {
-                    log.info("📊 最终判定: 简单问题（闲聊问候）");
+                    log.info("[PlanService.checkQuestionType] 判定为: SIMPLE（简单问题-闲聊问候）");
                     return "SIMPLE";
                 } else if (trimmed.contains("QUERY")) {
-                    log.info("📊 最终判定: 复杂查询（询问类）");
+                    log.info("[PlanService.checkQuestionType] 判定为: QUERY（复杂查询-询问类）");
                     return "QUERY";
                 } else if (trimmed.contains("ACTION")) {
-                    log.info("📊 最终判定: 复杂操作（指令式）");
+                    log.info("[PlanService.checkQuestionType] 判定为: ACTION（复杂操作-指令式）");
                     return "ACTION";
                 }
             }
             
             // 默认当作复杂查询
-            log.warn("⚠️ 无法识别问题类型，默认当作复杂查询处理");
+            log.warn("[PlanService.checkQuestionType] 无法识别问题类型，默认使用QUERY");
             return "QUERY";
             
         } catch (Exception e) {
-            log.error("❌ 判断问题类型时出错，默认当作复杂查询处理", e);
+            log.error("[PlanService.checkQuestionType] 判断问题类型时出错，默认使用QUERY", e);
             return "QUERY";
         }
     }
@@ -156,11 +156,12 @@ public class PlanService {
         try {
             // 1. 获取所有可用的计划模板
             List<PlanTemplate> availableTemplates = planTemplateService.getAllPlanTemplates();
-            log.info("🔍 开始智能模板匹配，用户查询: \"{}\"，可用模板数: {}", userQuery, availableTemplates.size());
+            log.info("[PlanService.matchPlanTemplate] 开始模板匹配，用户查询: \"{}\"，可用模板数: {}, 模板列表: {}", 
+                userQuery, availableTemplates.size(), availableTemplates.stream().map(PlanTemplate::getTitle).toList());
             
             // 2. 如果没有可用模板，直接返回null
             if (availableTemplates.isEmpty()) {
-                log.warn("⚠️ 系统中没有可用的计划模板");
+                log.warn("[PlanService.matchPlanTemplate] 系统中没有可用的计划模板");
                 return null;
             }
             
@@ -193,7 +194,7 @@ public class PlanService {
             List<Message> messages = Arrays.asList(systemMessage);
             
             // 5. 调用AI进行智能匹配
-            log.info("🚀 开始调用AI进行模板匹配...");
+            log.info("[PlanService.matchPlanTemplate] 调用AI进行模板匹配");
             ChatClient chatClient = llmService.getDiaChatClient();
             
             OpenAiChatOptions chatOptions = OpenAiChatOptions.builder()
@@ -213,21 +214,21 @@ public class PlanService {
             
             String responseContent = streamResult.getEffectiveText();
             
-            log.info("🔍 AI模板匹配响应: \"{}\"", responseContent);
+            log.info("[PlanService.matchPlanTemplate] AI返回响应: \"{}\"", responseContent);
             
             // 6. 解析AI的响应
             String matchedTemplateId = parseMatchingResponse(responseContent, templateIdMap);
             
             if (matchedTemplateId != null) {
-                log.info("✅ 模板匹配成功: 用户查询 \"{}\" 匹配到模板 \"{}\"", userQuery, matchedTemplateId);
+                log.info("[PlanService.matchPlanTemplate] 匹配成功，模板ID: {}", matchedTemplateId);
             } else {
-                log.warn("❌ 没有找到合适的模板匹配用户查询: \"{}\"", userQuery);
+                log.warn("[PlanService.matchPlanTemplate] 未找到匹配的模板");
             }
             
             return matchedTemplateId;
             
         } catch (Exception e) {
-            log.error("❌ 模板匹配过程中出现异常", e);
+            log.error("[PlanService.matchPlanTemplate] 模板匹配过程中出现异常", e);
             return null;
         }
     }
@@ -236,34 +237,51 @@ public class PlanService {
      * 解析AI的匹配响应，提取模板ID
      */
     private String parseMatchingResponse(String responseContent, Map<String, String> templateIdMap) {
-        log.info("🔍 解析AI响应: \"{}\"", responseContent);
+        log.info("[PlanService.parseMatchingResponse] 开始解析AI响应: \"{}\"", responseContent);
         
         if (responseContent == null || responseContent.trim().isEmpty()) {
-            log.warn("⚠️ AI响应内容为空");
+            log.warn("[PlanService.parseMatchingResponse] AI响应内容为空");
             return null;
         }
         
         String content = responseContent.trim();
         
+        // 去除可能的markdown代码块标记
+        if (content.startsWith("```")) {
+            // 移除开头的 ```
+            content = content.substring(3);
+            // 移除可能的语言标识（如 ```json）
+            int firstNewline = content.indexOf('\n');
+            if (firstNewline > 0) {
+                content = content.substring(firstNewline + 1);
+            }
+            // 移除结尾的 ```
+            if (content.endsWith("```")) {
+                content = content.substring(0, content.length() - 3);
+            }
+            content = content.trim();
+            log.info("[PlanService.parseMatchingResponse] 去除markdown标记后: \"{}\"", content);
+        }
+        
         if (content.toUpperCase().contains("NO_MATCH") || content.toUpperCase().contains("NO MATCH")) {
-            log.info("🔍 AI明确表示没有匹配");
+            log.info("[PlanService.parseMatchingResponse] AI表示无匹配");
             return null;
         }
         
         if (content.toUpperCase().startsWith("MATCH:")) {
             String candidateId = content.substring(6).trim();
-            log.info("🎯 AI返回候选模板ID: {}", candidateId);
+            log.info("[PlanService.parseMatchingResponse] 提取到候选模板ID: {}", candidateId);
             
             String actualTemplateId = templateIdMap.get(candidateId);
             if (actualTemplateId != null) {
-                log.info("✅ 验证成功，模板ID存在: {}", actualTemplateId);
+                log.info("[PlanService.parseMatchingResponse] 验证通过，实际模板ID: {}", actualTemplateId);
                 return actualTemplateId;
             } else {
-                log.warn("⚠️ AI返回的模板ID \"{}\" 在映射表中不存在", candidateId);
+                log.warn("[PlanService.parseMatchingResponse] 候选ID \"{}\" 在映射表中不存在", candidateId);
             }
         }
         
-        log.warn("⚠️ 无法从AI响应中解析出有效的模板ID");
+        log.warn("[PlanService.parseMatchingResponse] 无法解析出有效的模板ID");
         return null;
     }
     
@@ -275,7 +293,7 @@ public class PlanService {
      * @return 错误响应
      */
     public ResponseEntity<Map<String, Object>> handleNoTemplateMatch(String userId) {
-        log.warn("❌ 未找到匹配的计划模板，用户查询超出处理范围");
+        log.warn("[PlanService.handleNoTemplateMatch] 未找到匹配的计划模板，用户ID: {}", userId);
         
         String apologyMessage = "很抱歉，您的问题超出了我目前的处理范围。我目前只能处理与已配置模板相关的任务。请尝试重新描述您的需求，或联系管理员添加相应的处理模板。";
         sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "assistant", apologyMessage));
@@ -294,7 +312,7 @@ public class PlanService {
      */
     public ResponseEntity<Map<String, Object>> executePlan(String planTemplateId, String message, String userId) {
         try {
-            log.info("✅ 开始执行计划模板: {}", planTemplateId);
+            log.info("[PlanService.executePlan] 开始执行计划模板: {}, 用户ID: {}", planTemplateId, userId);
             
             String conversationId = memoryService.generateConversationId();
             
@@ -314,9 +332,9 @@ public class PlanService {
             // 异步执行
             wrapper.getResult().whenComplete((result, throwable) -> {
                 if (throwable != null) {
-                    log.error("Async plan execution failed for planId: {}", wrapper.getRootPlanId(), throwable);
+                    log.error("[PlanService.executePlan] 异步执行失败, planId: {}", wrapper.getRootPlanId(), throwable);
                 } else {
-                    log.info("Async plan execution completed for planId: {}", wrapper.getRootPlanId());
+                    log.info("[PlanService.executePlan] 异步执行完成, planId: {}", wrapper.getRootPlanId());
                 }
             });
             
@@ -331,7 +349,7 @@ public class PlanService {
             return ResponseEntity.ok(response);
             
         } catch (Exception e) {
-            log.error("❌ 执行计划模板失败: {}", planTemplateId, e);
+            log.error("[PlanService.executePlan] 执行失败, 模板ID: {}", planTemplateId, e);
             Map<String, Object> errorResponse = new HashMap<>();
             errorResponse.put("error", "Failed to start plan execution: " + e.getMessage());
             return ResponseEntity.internalServerError().body(errorResponse);
@@ -353,7 +371,7 @@ public class PlanService {
         try {
             String currentPlanId = planIdDispatcher.generatePlanId();
             String rootPlanId = currentPlanId;
-            log.info("🆕 Generated new planId: {}", currentPlanId);
+            log.info("[PlanService.executePlanTemplate] 生成新的planId: {}", currentPlanId);
             
             if (!StringUtils.hasText(conversationId)) {
                 conversationId = memoryService.generateConversationId();
@@ -430,11 +448,11 @@ public class PlanService {
      */
     public void saveUserPlan(String planId, String userId) {
         if (planId == null || userId == null) {
-            log.error("❌ Cannot save user plan with null values: planId={}, userId={}", planId, userId);
+            log.error("[PlanService.saveUserPlan] 参数为空: planId={}, userId={}", planId, userId);
             return;
         }
         userPlanMap.put(planId, userId);
-        log.info("✅ 保存用户计划映射: planId={}, userId={}", planId, userId);
+        log.info("[PlanService.saveUserPlan] 保存映射: planId={}, userId={}", planId, userId);
     }
     
     /**
@@ -445,7 +463,7 @@ public class PlanService {
     public String getUserIdByPlanId(String planId) {
         String userId = userPlanMap.get(planId);
         if (userId == null) {
-            log.warn("⚠️ No user found for planId: {}", planId);
+            log.warn("[PlanService.getUserIdByPlanId] 未找到用户: planId={}", planId);
         }
         return userId;
     }
@@ -457,7 +475,7 @@ public class PlanService {
     public void removeUserPlan(String planId) {
         String userId = userPlanMap.remove(planId);
         if (userId != null) {
-            log.debug("🗑️ Removed user plan mapping: planId={}, userId={}", planId, userId);
+            log.debug("[PlanService.removeUserPlan] 删除映射: planId={}, userId={}", planId, userId);
         }
     }
 }

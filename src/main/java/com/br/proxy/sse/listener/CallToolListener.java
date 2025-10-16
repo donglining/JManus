@@ -1,0 +1,57 @@
+package com.br.proxy.sse.listener;
+
+import com.br.common.publisher.EventPublisher;
+import com.br.common.publisher.EventWrapper;
+import com.br.common.util.JsonUtil;
+import com.br.common.vo.ResponseCallTool;
+import com.br.proxy.sse.service.SseService;
+import com.br.proxy.sse.vo.ResponseData;
+import com.fasterxml.jackson.core.type.TypeReference;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
+import org.apache.rocketmq.spring.core.RocketMQListener;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+/**
+ * 工具调用监听器（Proxy交互层）
+ * 监听MQ中的call-tool消息，并通过SSE推送给前端用户
+ */
+@Slf4j
+@Component
+@RocketMQMessageListener(
+    topic = EventPublisher.TOPIC,
+    consumerGroup = "aurora-proxy-calltool-consumer-group",
+    selectorExpression = "call-tool"
+)
+public class CallToolListener implements RocketMQListener<String> {
+
+    @Autowired
+    private SseService sseService;
+
+    @Override
+    public void onMessage(String message) {
+        try {
+            log.info("[CallToolListener.onMessage] 收到工具调用消息，准备推送到SSE");
+            
+            // 解析消息
+            EventWrapper<ResponseCallTool> eventWrapper = JsonUtil.fromJsonString(
+                message, 
+                new TypeReference<EventWrapper<ResponseCallTool>>() {}
+            );
+            
+            String userId = eventWrapper.getUserId();
+            ResponseCallTool callTool = eventWrapper.getData();
+            
+            // 通过SSE推送给前端
+            sseService.broadcast(userId, ResponseData.callTool(callTool));
+            
+            log.info("[CallToolListener.onMessage] 工具调用消息已通过SSE推送, userId={}, toolId={}", 
+                userId, callTool.getToolId());
+            
+        } catch (Exception e) {
+            log.error("[CallToolListener.onMessage] 处理工具调用消息时出错: {}", message, e);
+        }
+    }
+}
+

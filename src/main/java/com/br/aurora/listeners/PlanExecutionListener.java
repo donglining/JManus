@@ -31,10 +31,11 @@ public class PlanExecutionListener implements JmanusListener<PlanExecutionEvent>
         String userId = planService.getUserIdByPlanId(planId);
         
         if (userId == null) {
-            log.error("Cannot send plan execution result: userId is null for planId={}", planId);
+            log.error("[PlanExecutionListener.onEvent] 无法发送计划执行结果: userId为空, planId={}", planId);
             return;
         }
         
+        log.info("[PlanExecutionListener.onEvent] 计划执行完成，发布响应消息, planId={}, userId={}", planId, userId);
         messagePublisher.publishResponseMessage(userId, planExecutionResult.getFinalResult());
     }
 

@@ -347,7 +347,7 @@ public class ChatService {
         // 知识库内容
         variables.put("knowledgeContent", knowledgeAnswer);
         
-        log.debug("📝 构建知识库提示词，用户: {} ({}), 部门: {}, 当前日期: {}, 知识库内容长度: {}", 
+        log.info("📝 构建知识库提示词，用户: {} ({}), 部门: {}, 当前日期: {}, 知识库内容长度: {}",
                 userContext.getUserName(), 
                 userContext.getJobNumber(),
                 userContext.getWholeName(),

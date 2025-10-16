@@ -35,7 +35,7 @@ public class RequestMessageEventListener implements RocketMQListener<String> {
     @Override
     public void onMessage(String message) {
         try {
-            log.info("📨 收到请求消息: {}", message);
+            log.info("[RequestMessageEventListener.onMessage] 收到请求消息: {}", message);
             EventWrapper<String> eventWrapper = JsonUtil.fromJsonString(message, new TypeReference<>() {
             });
             String userId = eventWrapper.getUserId();
@@ -45,7 +45,7 @@ public class RequestMessageEventListener implements RocketMQListener<String> {
             processMessageAsync(userId, userMessage);
             
         } catch (Exception e) {
-            log.error("❌ 处理请求消息时出现异常: {}", message, e);
+            log.error("[RequestMessageEventListener.onMessage] 处理请求消息时出现异常: {}", message, e);
         }
     }
     
@@ -57,14 +57,14 @@ public class RequestMessageEventListener implements RocketMQListener<String> {
     @Async
     public void processMessageAsync(String userId, String userMessage) {
         try {
-            log.info("🚀 开始异步处理聊天请求，用户: {}, 消息: {}", userId, userMessage);
+            log.info("[RequestMessageEventListener.processMessageAsync] 开始异步处理, 用户: {}, 消息: {}", userId, userMessage);
             // 设置用户上下文
             UserContext userContext = userInfoService.getUserInfo(userId);
             UserContextHolder.setContext(userContext);
             chatService.processChat(userId, userMessage);
-            log.info("✅ 聊天请求处理完成，用户: {}", userId);
+            log.info("[RequestMessageEventListener.processMessageAsync] 处理完成, 用户: {}", userId);
         } catch (Exception e) {
-            log.error("❌ 异步处理聊天请求失败，用户: {}, 消息: {}", userId, userMessage, e);
+            log.error("[RequestMessageEventListener.processMessageAsync] 处理失败, 用户: {}, 消息: {}", userId, userMessage, e);
         }
     }
 
