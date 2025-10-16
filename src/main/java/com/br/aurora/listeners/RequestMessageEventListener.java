@@ -1,8 +1,12 @@
 package com.br.aurora.listeners;
 
+import com.br.aurora.context.UserContext;
+import com.br.aurora.context.UserContextHolder;
+import com.br.aurora.service.UserInfoService;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
 import com.br.aurora.service.ChatService;
@@ -11,10 +15,13 @@ import com.br.common.publisher.EventWrapper;
 import com.br.common.util.JsonUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 
+import lombok.extern.slf4j.Slf4j;
+
 /**
- * 工具调用事件监听器
- * 将工具调用事件发布到SSE
+ * 请求消息事件监听器
+ * 异步处理用户聊天请求，避免阻塞消息队列
  */
+@Slf4j
 @Component
 @RocketMQMessageListener(topic = EventPublisher.TOPIC,
         consumerGroup = "aurora-proxy-reqm-consumer-group", selectorExpression = "request-message")
@@ -22,13 +29,43 @@ public class RequestMessageEventListener implements RocketMQListener<String> {
 
     @Autowired
     private ChatService chatService;
+
+    @Autowired
+    private UserInfoService userInfoService;
     @Override
     public void onMessage(String message) {
-        System.out.println("Received request-message message: " + message);
-        EventWrapper<String> eventWrapper = JsonUtil.fromJsonString(message, new TypeReference<>() {
-        });
-        String userId = eventWrapper.getUserId();
-        chatService.handleChat(userId, eventWrapper.getData());
+        try {
+            log.info("📨 收到请求消息: {}", message);
+            EventWrapper<String> eventWrapper = JsonUtil.fromJsonString(message, new TypeReference<>() {
+            });
+            String userId = eventWrapper.getUserId();
+            String userMessage = eventWrapper.getData();
+            
+            // 异步处理聊天请求，避免阻塞消息队列
+            processMessageAsync(userId, userMessage);
+            
+        } catch (Exception e) {
+            log.error("❌ 处理请求消息时出现异常: {}", message, e);
+        }
+    }
+    
+    /**
+     * 异步处理聊天消息
+     * @param userId 用户ID
+     * @param userMessage 用户消息
+     */
+    @Async
+    public void processMessageAsync(String userId, String userMessage) {
+        try {
+            log.info("🚀 开始异步处理聊天请求，用户: {}, 消息: {}", userId, userMessage);
+            // 设置用户上下文
+            UserContext userContext = userInfoService.getUserInfo(userId);
+            UserContextHolder.setContext(userContext);
+            chatService.processChat(userId, userMessage);
+            log.info("✅ 聊天请求处理完成，用户: {}", userId);
+        } catch (Exception e) {
+            log.error("❌ 异步处理聊天请求失败，用户: {}, 消息: {}", userId, userMessage, e);
+        }
     }
 
 }

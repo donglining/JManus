@@ -21,12 +21,14 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.domain.EntityScan;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 import java.io.IOException;
 
 @SpringBootApplication
 @EnableScheduling
+@EnableAsync
 @EnableJpaRepositories(basePackages = { "com.alibaba.cloud.ai.manus" })
 @EntityScan(basePackages = { "com.alibaba.cloud.ai.manus", "com.br.aurora", "com.br.common" , "com.br.proxy"})
 @ComponentScan(basePackages = { "com.alibaba.cloud.ai.manus", "com.br.aurora", "com.br.common" , "com.br.proxy", "com.br.config"})

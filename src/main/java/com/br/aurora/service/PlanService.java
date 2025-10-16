@@ -82,13 +82,13 @@ public class PlanService {
     // ===== 计划匹配功能 =====
     
     /**
-     * 判断用户查询的问题类型
+     * 判断用户查询的问题类型（三分类）
      * @param userQuery 用户查询
-     * @return "SIMPLE" 表示简单问题, "COMPLEX" 表示复杂问题
+     * @return "SIMPLE" 表示简单问题（闲聊问候）, "QUERY" 表示复杂查询（询问类）, "ACTION" 表示复杂操作（指令式）
      */
     public String checkQuestionType(String userQuery) {
         try {
-            log.info("🤔 判断问题类型...");
+            log.info("🤔 判断问题类型（SIMPLE/QUERY/ACTION）...");
             ChatClient chatClient = llmService.getDiaChatClient();
             
             // 使用 PromptService 创建提示词
@@ -121,24 +121,29 @@ public class PlanService {
             
             log.info("🎯 问题类型判断结果: \"{}\"", responseContent);
             
-            // 解析响应
+            // 解析响应（三分类）
             if (responseContent != null) {
                 String trimmed = responseContent.trim().toUpperCase();
+                
                 if (trimmed.contains("SIMPLE")) {
-                    log.info("📊 最终判定: 简单问题");
+                    log.info("📊 最终判定: 简单问题（闲聊问候）");
                     return "SIMPLE";
-                } else {
-                    log.info("📊 最终判定: 复杂问题");
-                    return "COMPLEX";
+                } else if (trimmed.contains("QUERY")) {
+                    log.info("📊 最终判定: 复杂查询（询问类）");
+                    return "QUERY";
+                } else if (trimmed.contains("ACTION")) {
+                    log.info("📊 最终判定: 复杂操作（指令式）");
+                    return "ACTION";
                 }
             }
             
-            // 默认当作复杂问题
-            return "COMPLEX";
+            // 默认当作复杂查询
+            log.warn("⚠️ 无法识别问题类型，默认当作复杂查询处理");
+            return "QUERY";
             
         } catch (Exception e) {
-            log.error("❌ 判断问题类型时出错，默认当作复杂问题处理", e);
-            return "COMPLEX";
+            log.error("❌ 判断问题类型时出错，默认当作复杂查询处理", e);
+            return "QUERY";
         }
     }
     

@@ -39,7 +39,7 @@ public class SseController {
         sseService.broadcast("lining.dong",ResponseMessage.text(sseService.generateId(), "assistant", message));
     }
 
-    @PostMapping("/chat")
+    @PostMapping("/chat1")
     @CrossOrigin(origins = "*")
     public ResponseEntity<Map<String, Object>> handleChat(@RequestParam String sessionId, @RequestBody String message) {
         messagePublisher.publishRequestMessage("lining.dong", message);

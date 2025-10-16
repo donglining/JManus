@@ -43,28 +43,55 @@ public class ChatService {
     
     /**
      * 处理聊天请求的主要流程
-     * 新逻辑：先判断问题类型，简单问题直接回答，复杂问题先查知识库，再匹配模板
+     * 新逻辑（三分类）：
+     * 1. SIMPLE（简单问题）→ 直接AI回答
+     * 2. QUERY（复杂查询）→ 查询知识库
+     * 3. ACTION（复杂操作）→ 匹配模板执行
      * 
+     * @param userId 用户ID
+     * @param message 用户消息
+     * @return 响应结果
+     */
+    public ResponseEntity<Map<String, Object>> processChat(String userId, String message) {
+        log.info("开始处理聊天请求，用户: {}", userId);
+        
+        // 1. 判断问题类型（三分类：SIMPLE/QUERY/ACTION）
+        log.info("步骤1: 判断问题类型（SIMPLE/QUERY/ACTION）...");
+        String questionType = planService.checkQuestionType(message);
+        log.info("问题分类结果: {}", questionType);
+        
+        // 2. 简单问题（SIMPLE）- 直接AI回答
+        if ("SIMPLE".equals(questionType)) {
+            log.info("SIMPLE] 识别为简单问题（闲聊/问候），直接AI回答");
+            return handleSimpleQuestion(message, userId);
+        }
+        
+        // 3. 复杂查询（QUERY）- 查询知识库
+        if ("QUERY".equals(questionType)) {
+            log.info("[QUERY] 识别为复杂查询（询问类），查询知识库...");
+            return handleComplexQuery(message, userId);
+        }
+        
+        // 4. 复杂操作（ACTION）- 匹配模板执行
+        if ("ACTION".equals(questionType)) {
+            log.info("[ACTION] 识别为复杂操作（指令式），匹配模板执行...");
+            return handleComplexAction(message, userId);
+        }
+
+        // 6. 没有找到模板 - 返回友好提示
+        log.info("⚠️ 未找到合适的计划模板，返回友好提示");
+        return planService.handleNoTemplateMatch(userId);
+    }
+    
+    /**
+     * 处理复杂查询（QUERY）- 查询知识库
      * @param message 用户消息
      * @param userId 用户ID
      * @return 响应结果
      */
-    public ResponseEntity<Map<String, Object>> processChat(String message, String userId) {
-        log.info("开始处理聊天请求，用户: {}", userId);
-        
-        // 1. 判断问题类型（简单/复杂）
-        log.info("步骤1: 判断问题类型...");
-        String questionType = planService.checkQuestionType(message);
-        
-        // 2. 简单问题 - 直接AI回答（不查知识库，提升响应速度）
-        if ("SIMPLE".equals(questionType)) {
-            log.info("✅ 识别为简单问题，直接AI回答");
-            return handleSimpleQuestion(message, userId);
-        }
-        
-        // 3. 复杂问题 - 先查询知识库
-        log.info("步骤2: 复杂问题，优先查询赛博坦知识库...");
+    private ResponseEntity<Map<String, Object>> handleComplexQuery(String message, String userId) {
         try {
+            log.info("📚 开始查询赛博坦知识库...");
             String knowledgeAnswer = cybertronService.query(message, userId);
             
             // 判断是否是真正的知识库答案
@@ -75,25 +102,67 @@ public class ChatService {
                 return handleKnowledgeBaseAnswer(message, knowledgeAnswer, userId);
             }
             
-            log.info("⚠️ 知识库未找到有效答案，继续匹配计划模板...");
+            log.warn("⚠️ 知识库未找到有效答案");
             
-        } catch (Exception kbException) {
-            log.warn("❌ 知识库查询失败: {}, 继续匹配计划模板...", kbException.getMessage());
+            // 知识库无答案，返回友好提示
+            String fallbackMessage = "很抱歉，我在知识库中没有找到相关信息。您可以：\n" +
+                    "1. 尝试换个方式描述您的问题\n" +
+                    "2. 联系人力资源部门获取更准确的信息\n" +
+                    "3. 如果需要执行具体任务，请明确告诉我需要做什么操作";
+            
+            sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "assistant", fallbackMessage));
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("status", "no_result");
+            response.put("message", fallbackMessage);
+            response.put("questionType", "QUERY");
+            
+            return ResponseEntity.ok(response);
+            
+        } catch (Exception e) {
+            log.error("❌ 知识库查询失败", e);
+            return handleError(userId);
         }
-        
-        // 4. 知识库无答案 - 匹配计划模板
-        log.info("步骤3: 智能匹配计划模板...");
-        String planTemplateId = planService.matchPlanTemplate(message);
-        
-        // 5. 找到模板 - 执行模板
-        if (planTemplateId != null && !planTemplateId.trim().isEmpty()) {
-            log.info("✅ 匹配到计划模板，执行: {}", planTemplateId);
-            return planService.executePlan(planTemplateId, message, userId);
+    }
+    
+    /**
+     * 处理复杂操作（ACTION）- 匹配模板执行
+     * @param message 用户消息
+     * @param userId 用户ID
+     * @return 响应结果
+     */
+    private ResponseEntity<Map<String, Object>> handleComplexAction(String message, String userId) {
+        try {
+            log.info("🔧 开始智能匹配计划模板...");
+            String planTemplateId = planService.matchPlanTemplate(message);
+            
+            // 找到模板 - 执行模板
+            if (planTemplateId != null && !planTemplateId.trim().isEmpty()) {
+                log.info("✅ 匹配到计划模板，执行: {}", planTemplateId);
+                return planService.executePlan(planTemplateId, message, userId);
+            }
+            
+            // 没有找到模板 - 返回友好提示
+            log.warn("⚠️ 未找到合适的计划模板");
+            
+            String fallbackMessage = "很抱歉，我目前还不支持执行这类任务。您可以：\n" +
+                    "1. 查看我支持的功能列表\n" +
+                    "2. 联系管理员添加相应的任务模板\n" +
+                    "3. 如果只是想了解信息，可以换个问法（例如：XX是什么、XX怎么办理）";
+            
+            sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "assistant", fallbackMessage));
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("status", "no_template");
+            response.put("message", fallbackMessage);
+            response.put("questionType", "ACTION");
+            
+            return ResponseEntity.ok(response);
+            
+        } catch (Exception e) {
+            log.error("❌ 匹配模板失败", e);
+            return handleError(userId);
         }
-        
-        // 6. 没有找到模板 - 返回友好提示
-        log.info("⚠️ 未找到合适的计划模板，返回友好提示");
-        return planService.handleNoTemplateMatch(userId);
     }
     
     /**
