@@ -80,7 +80,7 @@ public class CybertronService {
                 public void onFinish(AnswerData answerData) {
                     log.info("✅ 赛博坦查询完成，收到答案: {}", 
                         answerData != null && answerData.getAnswer() != null 
-                            ? answerData.getAnswer().substring(0, Math.min(100, answerData.getAnswer().length())) + "..." 
+                            ? answerData.getAnswer()
                             : "null");
                     if (future != null && !future.isDone()) {
                         future.complete(answerData);
