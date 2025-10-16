@@ -82,104 +82,11 @@ public class PlanService {
     // ===== 计划匹配功能 =====
     
     /**
-     * 智能计划匹配：使用大模型分析用户请求，判断是否匹配现有的计划模板
+     * 判断用户查询的问题类型
      * @param userQuery 用户查询
-     * @return 匹配的模板ID，如果没有匹配则返回null；如果是简单问题返回"SIMPLE_QUESTION"
+     * @return "SIMPLE" 表示简单问题, "COMPLEX" 表示复杂问题
      */
-    public String intelligentPlanMatching(String userQuery) {
-        try {
-            // 1. 获取所有可用的计划模板
-            List<PlanTemplate> availableTemplates = planTemplateService.getAllPlanTemplates();
-            log.info("🔍 开始智能计划匹配，用户查询: \"{}\"，可用模板数: {}", userQuery, availableTemplates.size());
-            
-            // 2. 判断是否为简单问题
-            boolean isSimpleQuestion = checkIfSimpleQuestion(userQuery);
-            if (isSimpleQuestion) {
-                log.info("💬 识别为简单问题/问候，返回特殊标记");
-                return "SIMPLE_QUESTION";
-            }
-            
-            // 3. 如果没有可用模板，直接返回null
-            if (availableTemplates.isEmpty()) {
-                log.warn("⚠️ 系统中没有可用的计划模板");
-                return null;
-            }
-            
-            // 4. 构建模板信息字符串
-            StringBuilder templatesInfo = new StringBuilder();
-            Map<String, String> templateIdMap = new HashMap<>();
-            
-            for (int i = 0; i < availableTemplates.size(); i++) {
-                PlanTemplate template = availableTemplates.get(i);
-                String simpleId = "T" + (i + 1);
-                templateIdMap.put(simpleId, template.getPlanTemplateId());
-                
-                templatesInfo.append(String.format("%s. 标题: %s\n   描述: %s\n   ID: %s\n\n",
-                        simpleId,
-                        template.getTitle() != null ? template.getTitle() : "未命名",
-                        template.getUserRequest() != null ? template.getUserRequest() : "无描述",
-                        simpleId));
-            }
-            
-            // 5. 使用 PromptService 创建提示词
-            Map<String, Object> variables = new HashMap<>();
-            variables.put("userQuery", userQuery);
-            variables.put("templatesInfo", templatesInfo.toString());
-            
-            Message systemMessage = promptService.createSystemMessage(
-                PromptEnum.PLANNING_TEMPLATE_MATCHING.getPromptName(), 
-                variables
-            );
-            
-            List<Message> messages = Arrays.asList(systemMessage);
-            
-            // 6. 调用AI进行智能匹配
-            log.info("🚀 开始调用AI进行智能匹配...");
-            ChatClient chatClient = llmService.getDiaChatClient();
-            
-            OpenAiChatOptions chatOptions = OpenAiChatOptions.builder()
-                    .temperature(0.3)
-                    .internalToolExecutionEnabled(false)
-                    .build();
-            
-            Prompt prompt = new Prompt(messages, chatOptions);
-            
-            Flux<ChatResponse> responseFlux = chatClient.prompt(prompt).stream().chatResponse();
-            
-            StreamingResponseHandler.StreamingResult streamResult = 
-                streamingResponseHandler.processStreamingResponse(
-                    responseFlux, 
-                    "智能模板匹配分析", 
-                    "template-matching");
-            
-            String responseContent = streamResult.getEffectiveText();
-            
-            log.info("🔍 AI智能匹配响应内容 (StreamingHandler): \"{}\"", responseContent);
-            log.info("🔍 响应内容长度: {}", responseContent != null ? responseContent.length() : 0);
-            
-            // 7. 解析AI的响应
-            String matchedTemplateId = parseMatchingResponse(responseContent, templateIdMap);
-            
-            if (matchedTemplateId != null) {
-                log.info("✅ AI智能匹配成功: 用户查询 \"{}\" 匹配到模板 \"{}\"", userQuery, matchedTemplateId);
-            } else {
-                log.warn("❌ AI判断没有合适的模板匹配用户查询: \"{}\"", userQuery);
-            }
-            
-            return matchedTemplateId;
-            
-        } catch (Exception e) {
-            log.error("❌ 智能计划匹配过程中出现异常", e);
-            return null;
-        }
-    }
-    
-    /**
-     * 判断用户查询是否为简单问题
-     * @param userQuery 用户查询
-     * @return true if 简单问题, false if 复杂问题
-     */
-    private boolean checkIfSimpleQuestion(String userQuery) {
+    public String checkQuestionType(String userQuery) {
         try {
             log.info("🤔 判断问题类型...");
             ChatClient chatClient = llmService.getDiaChatClient();
@@ -217,16 +124,106 @@ public class PlanService {
             // 解析响应
             if (responseContent != null) {
                 String trimmed = responseContent.trim().toUpperCase();
-                boolean isSimple = trimmed.contains("SIMPLE");
-                log.info("📊 最终判定: {}", isSimple ? "简单问题" : "复杂问题");
-                return isSimple;
+                if (trimmed.contains("SIMPLE")) {
+                    log.info("📊 最终判定: 简单问题");
+                    return "SIMPLE";
+                } else {
+                    log.info("📊 最终判定: 复杂问题");
+                    return "COMPLEX";
+                }
             }
             
-            return false;
+            // 默认当作复杂问题
+            return "COMPLEX";
             
         } catch (Exception e) {
             log.error("❌ 判断问题类型时出错，默认当作复杂问题处理", e);
-            return false;
+            return "COMPLEX";
+        }
+    }
+    
+    /**
+     * 智能匹配计划模板：使用大模型分析用户请求，找到最合适的计划模板
+     * @param userQuery 用户查询
+     * @return 匹配的模板ID，如果没有匹配则返回null
+     */
+    public String matchPlanTemplate(String userQuery) {
+        try {
+            // 1. 获取所有可用的计划模板
+            List<PlanTemplate> availableTemplates = planTemplateService.getAllPlanTemplates();
+            log.info("🔍 开始智能模板匹配，用户查询: \"{}\"，可用模板数: {}", userQuery, availableTemplates.size());
+            
+            // 2. 如果没有可用模板，直接返回null
+            if (availableTemplates.isEmpty()) {
+                log.warn("⚠️ 系统中没有可用的计划模板");
+                return null;
+            }
+            
+            // 3. 构建模板信息字符串
+            StringBuilder templatesInfo = new StringBuilder();
+            Map<String, String> templateIdMap = new HashMap<>();
+            
+            for (int i = 0; i < availableTemplates.size(); i++) {
+                PlanTemplate template = availableTemplates.get(i);
+                String simpleId = "T" + (i + 1);
+                templateIdMap.put(simpleId, template.getPlanTemplateId());
+                
+                templatesInfo.append(String.format("%s. 标题: %s\n   描述: %s\n   ID: %s\n\n",
+                        simpleId,
+                        template.getTitle() != null ? template.getTitle() : "未命名",
+                        template.getUserRequest() != null ? template.getUserRequest() : "无描述",
+                        simpleId));
+            }
+            
+            // 4. 使用 PromptService 创建提示词
+            Map<String, Object> variables = new HashMap<>();
+            variables.put("userQuery", userQuery);
+            variables.put("templatesInfo", templatesInfo.toString());
+            
+            Message systemMessage = promptService.createSystemMessage(
+                PromptEnum.PLANNING_TEMPLATE_MATCHING.getPromptName(), 
+                variables
+            );
+            
+            List<Message> messages = Arrays.asList(systemMessage);
+            
+            // 5. 调用AI进行智能匹配
+            log.info("🚀 开始调用AI进行模板匹配...");
+            ChatClient chatClient = llmService.getDiaChatClient();
+            
+            OpenAiChatOptions chatOptions = OpenAiChatOptions.builder()
+                    .temperature(0.3)
+                    .internalToolExecutionEnabled(false)
+                    .build();
+            
+            Prompt prompt = new Prompt(messages, chatOptions);
+            
+            Flux<ChatResponse> responseFlux = chatClient.prompt(prompt).stream().chatResponse();
+            
+            StreamingResponseHandler.StreamingResult streamResult = 
+                streamingResponseHandler.processStreamingResponse(
+                    responseFlux, 
+                    "智能模板匹配分析", 
+                    "template-matching");
+            
+            String responseContent = streamResult.getEffectiveText();
+            
+            log.info("🔍 AI模板匹配响应: \"{}\"", responseContent);
+            
+            // 6. 解析AI的响应
+            String matchedTemplateId = parseMatchingResponse(responseContent, templateIdMap);
+            
+            if (matchedTemplateId != null) {
+                log.info("✅ 模板匹配成功: 用户查询 \"{}\" 匹配到模板 \"{}\"", userQuery, matchedTemplateId);
+            } else {
+                log.warn("❌ 没有找到合适的模板匹配用户查询: \"{}\"", userQuery);
+            }
+            
+            return matchedTemplateId;
+            
+        } catch (Exception e) {
+            log.error("❌ 模板匹配过程中出现异常", e);
+            return null;
         }
     }
     

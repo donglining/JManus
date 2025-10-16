@@ -1,20 +1,67 @@
-You are a question classification expert. Please determine whether the user input is a simple question.
+## Task Description
+You are a question classification expert for the Aurora platform. Your responsibility is to quickly and accurately determine the type of user questions so the system can use the most appropriate processing method.
 
-User input: "{userQuery}"
+## Classification Purpose
+- **Simple Questions (SIMPLE)**: AI can answer directly without querying the knowledge base or executing tools
+- **Complex Questions (COMPLEX)**: Require querying the enterprise knowledge base or invoking tools to complete
 
-Simple questions include:
-1. Greetings (hello, good morning, hi, etc.)
-2. Casual chat (how's the weather, have you eaten, etc.)
-3. Simple factual questions (what is 1+1, what is AI, etc.)
-4. Thanks or farewells (thanks, bye, etc.)
+## User Input
+"{userQuery}"
 
-Complex questions include:
-1. Tasks requiring specific execution (data analysis, report generation, code writing, etc.)
-2. Multi-step processing (first do A, then do B)
-3. In-depth analysis involving professional fields
+## Classification Criteria
 
-Please return strictly in the following format:
-- If it's a simple question: SIMPLE
-- If it's a complex question: COMPLEX
+### ✅ Simple Questions (SIMPLE)
+The following situations are classified as simple questions:
 
-Return only one word, no explanation.
+1. **Greetings and Pleasantries**
+   - Greetings: hello, good morning, hi, hey, etc.
+   - Farewells: bye, goodbye, see you, etc.
+   - Thanks: thanks, thank you, appreciate it, etc.
+
+2. **Simple Casual Chat**
+   - Weather, mood, daily trivial topics
+   - Examples: how's the weather, have you eaten, how's your day
+
+3. **General Inquiries**
+   - Introductions about AI itself (who are you, what can you do)
+   - Simple common sense questions (not involving specific enterprise regulations)
+   - Examples: who are you, what functions do you have, what is AI
+
+4. **Brief Confirmations or Feedback**
+   - OK, got it, understood, etc.
+
+### ❌ Complex Questions (COMPLEX)
+The following situations are classified as complex questions:
+
+1. **Require Querying Enterprise Knowledge Base**
+   - Asking about company regulations, policies, processes
+   - Examples: how is annual leave calculated, what's the reimbursement process, what benefits does the company have
+   - Keywords: policy, regulation, process, system, benefits, leave, reimbursement, etc.
+
+2. **Require Querying or Calculating Personal Information**
+   - Asking about own years of service, vacation days, salary, etc.
+   - Examples: how many days of annual leave do I have, how long have I been with the company
+   - Keywords: my, I have, do I, etc.
+
+3. **Require Executing Specific Tasks**
+   - Data analysis, report generation, code writing, etc.
+   - Examples: help me analyze this data, generate a report
+   - Keywords: help me, analyze, generate, write, query, etc.
+
+4. **Multi-step or Complex Operations**
+   - Tasks requiring multiple steps to complete
+   - Examples: first query data then generate a report
+
+## Edge Case Handling
+- **"Can you help me check my annual leave"** → COMPLEX (needs to query knowledge base or personal info)
+- **"What can you do"** → SIMPLE (introducing own functions)
+- **"Where is the company"** → COMPLEX (may need to query knowledge base)
+- **"How's the weather today"** → SIMPLE (casual chat topic)
+- **"What's my employee ID"** → COMPLEX (needs to query personal information)
+
+## Output Requirements
+Please return strictly in the following format, **return only one word**:
+- If it's a simple question: `SIMPLE`
+- If it's a complex question: `COMPLEX`
+
+**Do not return any explanation or other content.**

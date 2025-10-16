@@ -43,6 +43,8 @@ public class ChatService {
     
     /**
      * 处理聊天请求的主要流程
+     * 新逻辑：先判断问题类型，简单问题直接回答，复杂问题先查知识库，再匹配模板
+     * 
      * @param message 用户消息
      * @param userId 用户ID
      * @return 响应结果
@@ -50,46 +52,48 @@ public class ChatService {
     public ResponseEntity<Map<String, Object>> processChat(String message, String userId) {
         log.info("开始处理聊天请求，用户: {}", userId);
         
-        // 1. 优先查询赛博坦知识库
-        try {
-            log.info("步骤1: 优先查询赛博坦知识库...");
-            String knowledgeAnswer = cybertronService.query(message, userId);
-
-            // 判断是否是真正的知识库答案（包含"知识来源"标记）
-            if (knowledgeAnswer != null && !knowledgeAnswer.trim().isEmpty() 
-                && cybertronService.isValidKnowledgeAnswer(knowledgeAnswer)) {
-                
-                log.info("知识库检索到相关内容（包含知识来源标记），通过AI重新组织回答");
-                return handleKnowledgeBaseAnswer(message, knowledgeAnswer, userId);
-            }
-            
-            log.info("知识库未检索到相关内容（无知识来源标记），继续AI智能匹配流程");
-            
-        } catch (Exception kbException) {
-            // 知识库查询失败，记录日志但不中断流程
-            log.warn("知识库查询失败，继续AI智能匹配流程: {}", kbException.getMessage());
-        }
+        // 1. 判断问题类型（简单/复杂）
+        log.info("步骤1: 判断问题类型...");
+        String questionType = planService.checkQuestionType(message);
         
-        // 2. 知识库无答案时，AI智能判断问题类型
-        log.info("步骤2: 进行AI智能匹配...");
-        String planTemplateId = planService.intelligentPlanMatching(message);
-        
-        // 3. 根据匹配结果路由到不同的处理逻辑
-        if ("SIMPLE_QUESTION".equals(planTemplateId)) {
-            // 简单问题 - 直接AI回答
-            log.info("识别为简单问题，直接使用AI回答");
+        // 2. 简单问题 - 直接AI回答（不查知识库，提升响应速度）
+        if ("SIMPLE".equals(questionType)) {
+            log.info("✅ 识别为简单问题，直接AI回答");
             return handleSimpleQuestion(message, userId);
         }
         
-        if (planTemplateId == null || planTemplateId.trim().isEmpty()) {
-            // 未匹配到模板 - 返回友好提示
-            log.info("未匹配到合适的计划模板");
-            return planService.handleNoTemplateMatch(userId);
+        // 3. 复杂问题 - 先查询知识库
+        log.info("步骤2: 复杂问题，优先查询赛博坦知识库...");
+        try {
+            String knowledgeAnswer = cybertronService.query(message, userId);
+            
+            // 判断是否是真正的知识库答案
+            if (knowledgeAnswer != null && !knowledgeAnswer.trim().isEmpty() 
+                && cybertronService.isValidKnowledgeAnswer(message, knowledgeAnswer)) {
+                
+                log.info("✅ 知识库检索到有效答案，通过AI重新组织回答");
+                return handleKnowledgeBaseAnswer(message, knowledgeAnswer, userId);
+            }
+            
+            log.info("⚠️ 知识库未找到有效答案，继续匹配计划模板...");
+            
+        } catch (Exception kbException) {
+            log.warn("❌ 知识库查询失败: {}, 继续匹配计划模板...", kbException.getMessage());
         }
         
-        // 4. 复杂问题 - 执行智能计划模板
-        log.info("识别为复杂问题，执行计划模板: {}", planTemplateId);
-        return planService.executePlan(planTemplateId, message, userId);
+        // 4. 知识库无答案 - 匹配计划模板
+        log.info("步骤3: 智能匹配计划模板...");
+        String planTemplateId = planService.matchPlanTemplate(message);
+        
+        // 5. 找到模板 - 执行模板
+        if (planTemplateId != null && !planTemplateId.trim().isEmpty()) {
+            log.info("✅ 匹配到计划模板，执行: {}", planTemplateId);
+            return planService.executePlan(planTemplateId, message, userId);
+        }
+        
+        // 6. 没有找到模板 - 返回友好提示
+        log.info("⚠️ 未找到合适的计划模板，返回友好提示");
+        return planService.handleNoTemplateMatch(userId);
     }
     
     /**

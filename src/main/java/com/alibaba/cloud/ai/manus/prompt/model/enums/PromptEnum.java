@@ -46,7 +46,9 @@ public enum PromptEnum {
 	PLANNING_JMANUS_SIMPLE_CHAT("PLANNING_JMANUS_SIMPLE_CHAT", MessageType.SYSTEM, PromptType.PLANNING, true,
 			"planning/jmanus-simple-chat.txt"),
 	PLANNING_KNOWLEDGE_BASE_ANSWER("PLANNING_KNOWLEDGE_BASE_ANSWER", MessageType.SYSTEM, PromptType.PLANNING, true,
-			"planning/knowledge-base-answer.txt");
+			"planning/knowledge-base-answer.txt"),
+	PLANNING_ANSWER_QUALITY_CHECK("PLANNING_ANSWER_QUALITY_CHECK", MessageType.SYSTEM, PromptType.PLANNING, true,
+			"planning/answer-quality-check.txt");
 
 	private String promptName;
 
