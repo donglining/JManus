@@ -1,64 +1,45 @@
 package com.br.common.publisher;
 
+import com.br.common.util.JsonUtil;
+import com.br.common.vo.ResponseCallTool;
+import com.br.common.vo.ResponseMessage;
+
+import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import com.br.common.vo.ResponseCallTool;
-import com.br.common.vo.ResponseMessage;
-import com.br.proxy.sse.service.SseService;
-import com.br.proxy.sse.vo.ResponseData;
 
-import lombok.extern.slf4j.Slf4j;
-
-/**
- * 事件发布器，用于向用户发送消息和工具调用
- */
-@Slf4j
 @Component
 public class EventPublisher {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(EventPublisher.class);
+
     @Autowired
-    private SseService sseService;
+	private RocketMQTemplate rocketMQTemplate;
 
-    /**
-     * 发布请求消息
-     * @param userId 用户ID
-     * @param message 消息内容
-     */
+    public static final String TOPIC = "AURORA-PROXY-EVENT-TOPIC";
+
+	public void sendMessage(String tag, String message) {
+        log.info("发送消息：{}, {}", tag, message);
+		rocketMQTemplate.convertAndSend(TOPIC+":"+tag, message);
+	}
+
+    public void publishResponseMessage(String userId,String message) {
+        ResponseMessage responseMessage = ResponseMessage.textAssistant(message);
+        sendMessage("response-message", JsonUtil.toJsonString(new EventWrapper<>(userId, responseMessage)));
+    }
+
+    public void publishResponseMessage(String userId,ResponseMessage responseMessage) {
+        sendMessage("response-message", JsonUtil.toJsonString(new EventWrapper<>(userId, responseMessage)));
+    }
+
+    public void publishToolCall(String userId, ResponseCallTool callTool) {
+        sendMessage("call-tool", JsonUtil.toJsonString(new EventWrapper<>(userId, callTool)));
+    }
+
     public void publishRequestMessage(String userId, String message) {
-        if (userId == null) {
-            log.warn("Cannot publish request message: userId is null");
-            return;
-        }
-        ResponseMessage responseMessage = ResponseMessage.text(sseService.generateId(), "user", message);
-        sseService.broadcast(userId, responseMessage);
+        log.info("发送请求消息：{}", message);
+        sendMessage("request-message", JsonUtil.toJsonString(new EventWrapper<>(userId, message)));
     }
 
-    /**
-     * 发布响应消息
-     * @param userId 用户ID
-     * @param message 消息内容
-     */
-    public void publishResponseMessage(String userId, String message) {
-        if (userId == null) {
-            log.warn("Cannot publish response message: userId is null");
-            return;
-        }
-        ResponseMessage responseMessage = ResponseMessage.text(sseService.generateId(), "assistant", message);
-        sseService.broadcast(userId, responseMessage);
-    }
-
-    /**
-     * 发布工具调用
-     * @param userId 用户ID
-     * @param tool 工具调用对象
-     */
-    public void publishToolCall(String userId, ResponseCallTool tool) {
-        if (userId == null) {
-            log.warn("Cannot publish tool call: userId is null");
-            return;
-        }
-        ResponseData<ResponseCallTool> responseData = ResponseData.callTool(tool);
-        sseService.broadcast(userId, responseData);
-    }
 }

@@ -15,13 +15,6 @@ import com.br.common.publisher.EventPublisher;
 import com.br.proxy.sse.service.SseService;
 import com.br.proxy.sse.vo.ResponseData;
 
-import lombok.extern.slf4j.Slf4j;
-
-/**
- * SSE (Server-Sent Events) 控制器
- * 处理客户端SSE连接和消息推送
- */
-@Slf4j
 @RestController
 @RequestMapping("/api/v1")
 public class SseController {
@@ -33,59 +26,44 @@ public class SseController {
 
     @GetMapping("/sse")
     @CrossOrigin(origins = "*")
-    public SseEmitter handleSse(
-            @RequestParam String sessionId,
-            @RequestParam(required = false, defaultValue = "default-user") String userId) {
-        log.info("SSE connection requested: sessionId={}, userId={}", sessionId, userId);
-        return sseService.getSseEmitter(sessionId, userId);
+    public SseEmitter handleSse(String sessionId) {
+        String userId = "lining.dong";
+        return sseService.getSseEmitter(sessionId,userId);
     }
 
     @PostMapping("/sendMessage")
     @CrossOrigin(origins = "*")
-    public ResponseEntity<Void> sendMessage(
-            @RequestParam(required = false, defaultValue = "default-user") String userId,
-            @RequestBody String message) {
-        log.info("Message received from user {}: {}", userId, message);
-        sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "user", message));
-        sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "assistant", message));
-        return ResponseEntity.ok().build();
+    public void sendMessage(@RequestBody String message) {
+        System.out.println("message: " + message);
+        sseService.broadcast("lining.dong",ResponseMessage.text(sseService.generateId(), "user", message));
+        sseService.broadcast("lining.dong",ResponseMessage.text(sseService.generateId(), "assistant", message));
     }
 
-    @PostMapping("/chat-simple")
+    @PostMapping("/chat")
     @CrossOrigin(origins = "*")
-    public ResponseEntity<Map<String, Object>> handleChatSimple(
-            @RequestParam String sessionId,
-            @RequestParam(required = false, defaultValue = "default-user") String userId,
-            @RequestBody String message) {
-        log.info("Simple chat request: sessionId={}, userId={}", sessionId, userId);
-        messagePublisher.publishRequestMessage(userId, message);
+    public ResponseEntity<Map<String, Object>> handleChat(@RequestParam String sessionId, @RequestBody String message) {
+        messagePublisher.publishRequestMessage("lining.dong", message);
         return ResponseEntity.ok(new HashMap<>());
     }
 
     @PostMapping("/callTool")
     @CrossOrigin(origins = "*")
-    public ResponseEntity<Void> callTool(
-            @RequestParam(required = false, defaultValue = "default-user") String userId,
-            @RequestBody String toolId) {
-        log.info("Tool call requested: userId={}, toolId={}", userId, toolId);
+    public void callTool(@RequestBody String toolId) {
+        System.out.println("toolId: " + toolId);
         Map<String, Object> parameters = new HashMap<>();
         parameters.put("name", "testName");
-        sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "assistant", "调用工具中..."));
-        sseService.broadcast(userId, ResponseData.callTool(new ResponseCallTool(toolId, parameters)));
-        return ResponseEntity.ok().build();
+        sseService.broadcast("lining.dong",ResponseMessage.text(sseService.generateId(), "assistant", "调用工具中..."));
+        sseService.broadcast("lining.dong",ResponseData.callTool(new ResponseCallTool(toolId, parameters)));
     }
+
 
     @PostMapping("/callToolResult")
     @CrossOrigin(origins = "*")
-    public ResponseEntity<Void> callToolResult(
-            @RequestParam(required = false, defaultValue = "default-user") String userId,
-            @RequestBody String result) {
-        log.info("Tool result received from user {}: {}", userId, result);
+    public void callToolResult(@RequestBody String result) {
         if (UserInteractionTool.resultFuture != null) {
             UserInteractionTool.resultFuture.complete(result);
         }
-        sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "assistant", "调用工具完成"));
-        return ResponseEntity.ok().build();
+        sseService.broadcast("lining.dong",ResponseMessage.text(sseService.generateId(), "assistant", "调用工具完成"));
     }
 
 }
