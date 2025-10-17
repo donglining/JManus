@@ -17,7 +17,6 @@ public class ResponseCallTool {
     private Map<String, Object> parameters;
     private String planId;
     
-    // 兼容旧代码的构造函数
     public ResponseCallTool(String toolId, Map<String, Object> parameters) {
         this.toolId = toolId;
         this.parameters = parameters;
