@@ -1,10 +1,7 @@
 package com.br.aurora.service;
 
 import com.alibaba.cloud.ai.manus.llm.LlmService;
-import com.alibaba.cloud.ai.manus.prompt.model.enums.PromptEnum;
-import com.alibaba.cloud.ai.manus.prompt.service.PromptService;
-import com.br.aurora.context.UserContext;
-import com.br.aurora.context.UserContextHolder;
+import com.alibaba.cloud.ai.manus.workspace.conversation.advisor.CustomMessageChatMemoryAdvisor;
 import com.br.common.vo.ResponseMessage;
 import com.br.proxy.sse.service.SseService;
 import lombok.extern.slf4j.Slf4j;
@@ -17,9 +14,11 @@ import org.springframework.stereotype.Service;
 import java.util.HashMap;
 import java.util.Map;
 
+import static org.springframework.ai.chat.memory.ChatMemory.CONVERSATION_ID;
+
 /**
  * 聊天服务
- * 负责处理简单问题的 AI 对话和个性化提示词构建
+ * 负责协调用户对话的整体流程：问题分类、知识库查询、模板执行
  */
 @Slf4j
 @Service
@@ -30,9 +29,6 @@ public class ChatService {
     private LlmService llmService;
     
     @Autowired
-    private PromptService promptService;
-    
-    @Autowired
     private SseService sseService;
     
     @Autowired
@@ -40,6 +36,12 @@ public class ChatService {
     
     @Autowired
     private CybertronService cybertronService;
+    
+    @Autowired
+    private ChatMemoryService chatMemoryService;
+    
+    @Autowired
+    private PromptBuilderService promptBuilderService;
     
     /**
      * 处理聊天请求的主要流程
@@ -53,33 +55,36 @@ public class ChatService {
      * @return 响应结果
      */
     public ResponseEntity<Map<String, Object>> processChat(String userId, String message) {
-        log.info("开始处理聊天请求，用户: {}", userId);
+        log.info("[ChatService.processChat] 开始处理聊天请求，用户: {}", userId);
+        
+        // 0. 保存用户消息到记忆
+        chatMemoryService.saveUserMessage(userId, message);
         
         // 1. 判断问题类型（三分类：SIMPLE/QUERY/ACTION）
-        log.info("步骤1: 判断问题类型（SIMPLE/QUERY/ACTION）...");
+        log.info("[ChatService.processChat] 判断问题类型（SIMPLE/QUERY/ACTION）...");
         String questionType = planService.checkQuestionType(message);
-        log.info("问题分类结果: {}", questionType);
+        log.info("[ChatService.processChat] 问题分类结果: {}", questionType);
         
         // 2. 简单问题（SIMPLE）- 直接AI回答
         if ("SIMPLE".equals(questionType)) {
-            log.info("SIMPLE] 识别为简单问题（闲聊/问候），直接AI回答");
+            log.info("[ChatService.processChat] SIMPLE - 识别为简单问题（闲聊/问候），直接AI回答");
             return handleSimpleQuestion(message, userId);
         }
         
         // 3. 复杂查询（QUERY）- 查询知识库
         if ("QUERY".equals(questionType)) {
-            log.info("[QUERY] 识别为复杂查询（询问类），查询知识库...");
+            log.info("[ChatService.processChat] QUERY - 识别为复杂查询（询问类），查询知识库");
             return handleComplexQuery(message, userId);
         }
         
         // 4. 复杂操作（ACTION）- 匹配模板执行
         if ("ACTION".equals(questionType)) {
-            log.info("[ACTION] 识别为复杂操作（指令式），匹配模板执行...");
+            log.info("[ChatService.processChat] ACTION - 识别为复杂操作（指令式），匹配模板执行");
             return handleComplexAction(message, userId);
         }
 
-        // 6. 没有找到模板 - 返回友好提示
-        log.info("⚠️ 未找到合适的计划模板，返回友好提示");
+        // 5. 未知类型 - 返回友好提示
+        log.warn("[ChatService.processChat] 未知问题类型，返回友好提示");
         return planService.handleNoTemplateMatch(userId);
     }
     
@@ -173,20 +178,29 @@ public class ChatService {
      */
     public ResponseEntity<Map<String, Object>> handleSimpleQuestion(String message, String userId) {
         try {
-            log.info("🤖 开始生成简单问题的 AI 回答...");
+            log.info("[ChatService.handleSimpleQuestion] 开始生成简单问题的 AI 回答");
             
             // 构建个性化提示词
-            String systemPrompt = buildPersonalizedPrompt();
+            String systemPrompt = promptBuilderService.buildPersonalizedPrompt();
+            String conversationId = chatMemoryService.getConversationId(userId);
             
-            // 调用 AI 生成回答
+            // 调用 AI 生成回答（使用记忆）
             ChatClient chatClient = llmService.getDiaChatClient();
             String answer = chatClient.prompt()
                     .system(systemPrompt)
                     .user(message)
+                    .advisors(advisor -> advisor.param(CONVERSATION_ID, conversationId))
+                    .advisors(CustomMessageChatMemoryAdvisor
+                        .builder(chatMemoryService.getChatMemory(), message, CustomMessageChatMemoryAdvisor.AdvisorType.BEFORE)
+                        .conversationId(conversationId)
+                        .build())
                     .call()
                     .content();
             
-            log.info("✅ AI 回答生成完成，长度: {}", answer != null ? answer.length() : 0);
+            log.info("[ChatService.handleSimpleQuestion] AI 回答生成完成，长度: {}", answer != null ? answer.length() : 0);
+            
+            // 保存助手回复到记忆
+            chatMemoryService.saveAssistantMessage(userId, answer);
             
             // 通过SSE广播AI的回答
             sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "assistant", answer));
@@ -201,7 +215,7 @@ public class ChatService {
             return ResponseEntity.ok(response);
             
         } catch (Exception e) {
-            log.error("❌ 处理简单问题时出错", e);
+            log.error("[ChatService.handleSimpleQuestion] 处理简单问题时出错", e);
             return handleError(userId);
         }
     }
@@ -216,20 +230,29 @@ public class ChatService {
     public ResponseEntity<Map<String, Object>> handleKnowledgeBaseAnswer(
             String userQuestion, String knowledgeAnswer, String userId) {
         try {
-            log.info("📚 开始基于知识库内容生成个性化 AI 回答...");
+            log.info("[ChatService.handleKnowledgeBaseAnswer] 开始基于知识库内容生成个性化 AI 回答");
             
             // 构建知识库回答的系统提示词
-            String systemPrompt = buildKnowledgeBasePrompt(knowledgeAnswer);
+            String systemPrompt = promptBuilderService.buildKnowledgeBasePrompt(knowledgeAnswer);
+            String conversationId = chatMemoryService.getConversationId(userId);
             
-            // 调用 AI 生成回答
+            // 调用 AI 生成回答（使用记忆）
             ChatClient chatClient = llmService.getDiaChatClient();
             String answer = chatClient.prompt()
                     .system(systemPrompt)
                     .user(userQuestion)
+                    .advisors(advisor -> advisor.param(CONVERSATION_ID, conversationId))
+                    .advisors(CustomMessageChatMemoryAdvisor
+                        .builder(chatMemoryService.getChatMemory(), userQuestion, CustomMessageChatMemoryAdvisor.AdvisorType.BEFORE)
+                        .conversationId(conversationId)
+                        .build())
                     .call()
                     .content();
             
-            log.info("✅ 基于知识库的 AI 回答生成完成，长度: {}", answer != null ? answer.length() : 0);
+            log.info("[ChatService.handleKnowledgeBaseAnswer] AI 回答生成完成，长度: {}", answer != null ? answer.length() : 0);
+            
+            // 保存助手回复到记忆
+            chatMemoryService.saveAssistantMessage(userId, answer);
             
             // 通过SSE广播AI的回答
             sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "assistant", answer));
@@ -245,122 +268,10 @@ public class ChatService {
             return ResponseEntity.ok(response);
             
         } catch (Exception e) {
-            log.error("❌ 处理知识库答案时出错", e);
+            log.error("[ChatService.handleKnowledgeBaseAnswer] 处理知识库答案时出错", e);
             return handleError(userId);
         }
     }
-    
-    /**
-     * 构建包含用户上下文的个性化提示词
-     * @return 个性化提示词内容
-     */
-    private String buildPersonalizedPrompt() {
-        // 从 ThreadLocal 获取当前用户上下文
-        UserContext userContext = UserContextHolder.getContext();
-        
-        if (userContext == null) {
-            userContext = UserContext.getDefault("unknown");
-            log.warn("⚠️ 未找到用户上下文，使用默认值");
-        }
-        
-        // 构建变量 Map，用于替换提示词中的占位符
-        Map<String, Object> variables = new HashMap<>();
-        // 基础信息
-        variables.put("userId", userContext.getUserId());
-        variables.put("userName", userContext.getUserName());
-        variables.put("userEmail", userContext.getUserEmail() != null ? userContext.getUserEmail() : "");
-        variables.put("jobNumber", userContext.getJobNumber() != null ? userContext.getJobNumber() : "");
-        // 职位信息
-        variables.put("userRole", userContext.getUserRole() != null ? userContext.getUserRole() : "");
-        variables.put("employeeType", userContext.getTypeDesc());
-        // 部门信息
-        variables.put("userDepartment", userContext.getUserDepartment() != null ? userContext.getUserDepartment() : "");
-        variables.put("departmentPath", userContext.getWholeName() != null ? userContext.getWholeName() : "");
-        variables.put("firstDepartment", userContext.getFirstDepOaName() != null ? userContext.getFirstDepOaName() : "");
-        // 上级信息
-        variables.put("superiorName", userContext.getSuperiorName() != null ? userContext.getSuperiorName() : "");
-        // 公司信息
-        variables.put("company", userContext.getCurCompany() != null ? userContext.getCurCompany() : "");
-        variables.put("location", userContext.getBase() != null ? userContext.getBase() : "");
-        // 员工状态信息
-        variables.put("entryTime", userContext.getEntryTime() != null ? userContext.getEntryTime() : "");
-        variables.put("leaveStatusDesc", userContext.getLeaveStatusDesc());
-        variables.put("leaveTime", userContext.getLeaveTime() != null ? userContext.getLeaveTime() : "");
-        // 系统时间信息
-        variables.put("currentDate", getCurrentDate());
-        variables.put("currentDateTime", getCurrentDateTime());
-        
-        log.info("📝 构建个性化提示词，用户: {} ({}), 部门: {}, 上级: {}, 当前日期: {}", 
-                userContext.getUserName(), 
-                userContext.getJobNumber(),
-                userContext.getWholeName(), 
-                userContext.getSuperiorName(),
-                getCurrentDate());
-        
-        // 使用 PromptService 渲染提示词（自动替换占位符）
-        return promptService.renderPrompt(
-            PromptEnum.PLANNING_JMANUS_SIMPLE_CHAT.getPromptName(), 
-            variables
-        );
-    }
-    
-    /**
-     * 构建知识库回答的系统提示词
-     * @param knowledgeAnswer 知识库返回的原始答案
-     * @return 知识库回答的系统提示词
-     */
-    private String buildKnowledgeBasePrompt(String knowledgeAnswer) {
-        // 从 ThreadLocal 获取当前用户上下文
-        UserContext userContext = UserContextHolder.getContext();
-        
-        if (userContext == null) {
-            userContext = UserContext.getDefault("unknown");
-            log.warn("⚠️ 未找到用户上下文，使用默认值");
-        }
-        
-        // 构建变量 Map，用于替换提示词中的占位符
-        Map<String, Object> variables = new HashMap<>();
-        // 基础信息
-        variables.put("userId", userContext.getUserId());
-        variables.put("userName", userContext.getUserName());
-        variables.put("userEmail", userContext.getUserEmail() != null ? userContext.getUserEmail() : "");
-        variables.put("jobNumber", userContext.getJobNumber() != null ? userContext.getJobNumber() : "");
-        // 职位信息
-        variables.put("userRole", userContext.getUserRole() != null ? userContext.getUserRole() : "");
-        variables.put("employeeType", userContext.getTypeDesc());
-        // 部门信息
-        variables.put("userDepartment", userContext.getUserDepartment() != null ? userContext.getUserDepartment() : "");
-        variables.put("departmentPath", userContext.getWholeName() != null ? userContext.getWholeName() : "");
-        variables.put("firstDepartment", userContext.getFirstDepOaName() != null ? userContext.getFirstDepOaName() : "");
-        // 上级信息
-        variables.put("superiorName", userContext.getSuperiorName() != null ? userContext.getSuperiorName() : "");
-        // 公司信息
-        variables.put("company", userContext.getCurCompany() != null ? userContext.getCurCompany() : "");
-        variables.put("location", userContext.getBase() != null ? userContext.getBase() : "");
-        // 员工状态信息
-        variables.put("entryTime", userContext.getEntryTime() != null ? userContext.getEntryTime() : "");
-        variables.put("leaveStatusDesc", userContext.getLeaveStatusDesc());
-        variables.put("leaveTime", userContext.getLeaveTime() != null ? userContext.getLeaveTime() : "");
-        // 系统时间信息
-        variables.put("currentDate", getCurrentDate());
-        variables.put("currentDateTime", getCurrentDateTime());
-        // 知识库内容
-        variables.put("knowledgeContent", knowledgeAnswer);
-        
-        log.info("📝 构建知识库提示词，用户: {} ({}), 部门: {}, 当前日期: {}, 知识库内容长度: {}",
-                userContext.getUserName(), 
-                userContext.getJobNumber(),
-                userContext.getWholeName(),
-                getCurrentDate(),
-                knowledgeAnswer != null ? knowledgeAnswer.length() : 0);
-        
-        // 使用 PromptService 渲染提示词（自动替换占位符）
-        return promptService.renderPrompt(
-            PromptEnum.PLANNING_KNOWLEDGE_BASE_ANSWER.getPromptName(), 
-            variables
-        );
-    }
-
     
     /**
      * 处理错误情况
@@ -378,25 +289,6 @@ public class ChatService {
         response.put("isSimpleQuestion", true);
         
         return ResponseEntity.ok(response);
-    }
-    
-    /**
-     * 获取当前日期（格式：yyyy-MM-dd）
-     * @return 当前日期字符串
-     */
-    private String getCurrentDate() {
-        return java.time.LocalDate.now().toString();
-    }
-    
-    /**
-     * 获取当前日期时间（格式：yyyy-MM-dd HH:mm:ss）
-     * @return 当前日期时间字符串
-     */
-    private String getCurrentDateTime() {
-        java.time.LocalDateTime now = java.time.LocalDateTime.now();
-        java.time.format.DateTimeFormatter formatter = 
-            java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-        return now.format(formatter);
     }
 }
 
