@@ -2,6 +2,7 @@ package com.br.aurora.service;
 
 import com.alibaba.cloud.ai.manus.llm.LlmService;
 import com.alibaba.cloud.ai.manus.workspace.conversation.advisor.CustomMessageChatMemoryAdvisor;
+import com.br.aurora.service.IntentParserService.Intent;
 import com.br.common.vo.ResponseMessage;
 import com.br.proxy.sse.service.SseService;
 import lombok.extern.slf4j.Slf4j;
@@ -12,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.springframework.ai.chat.memory.ChatMemory.CONVERSATION_ID;
@@ -43,6 +45,12 @@ public class ChatService {
     @Autowired
     private PromptBuilderService promptBuilderService;
     
+    @Autowired
+    private IntentParserService intentParserService;
+    
+    @Autowired
+    private CompositeQuestionHandler compositeQuestionHandler;
+    
     /**
      * 处理聊天请求的主要流程
      * 新逻辑（三分类）：
@@ -57,35 +65,17 @@ public class ChatService {
     public ResponseEntity<Map<String, Object>> processChat(String userId, String message) {
         log.info("[ChatService.processChat] 开始处理聊天请求，用户: {}", userId);
         
-        // 0. 保存用户消息到记忆
+        // 保存用户消息到记忆
         chatMemoryService.saveUserMessage(userId, message);
         
-        // 1. 判断问题类型（三分类：SIMPLE/QUERY/ACTION）
-        log.info("[ChatService.processChat] 判断问题类型（SIMPLE/QUERY/ACTION）...");
-        String questionType = planService.checkQuestionType(message);
-        log.info("[ChatService.processChat] 问题分类结果: {}", questionType);
+        // 意图解析
+        log.info("[ChatService.processChat] 调用 AI 进行意图解析");
+        List<Intent> intents = intentParserService.parseIntents(message);
         
-        // 2. 简单问题（SIMPLE）- 直接AI回答
-        if ("SIMPLE".equals(questionType)) {
-            log.info("[ChatService.processChat] SIMPLE - 识别为简单问题（闲聊/问候），直接AI回答");
-            return handleSimpleQuestion(message, userId);
-        }
+        log.info("[ChatService.processChat] AI 识别出 {} 个意图:{}", intents.size(), intents);
         
-        // 3. 复杂查询（QUERY）- 查询知识库
-        if ("QUERY".equals(questionType)) {
-            log.info("[ChatService.processChat] QUERY - 识别为复杂查询（询问类），查询知识库");
-            return handleComplexQuery(message, userId);
-        }
-        
-        // 4. 复杂操作（ACTION）- 匹配模板执行
-        if ("ACTION".equals(questionType)) {
-            log.info("[ChatService.processChat] ACTION - 识别为复杂操作（指令式），匹配模板执行");
-            return handleComplexAction(message, userId);
-        }
-
-        // 5. 未知类型 - 返回友好提示
-        log.warn("[ChatService.processChat] 未知问题类型，返回友好提示");
-        return planService.handleNoTemplateMatch(userId);
+        // 使用意图处理器统一处理
+        return compositeQuestionHandler.handleCompositeQuestion(intents, userId);
     }
     
     /**
