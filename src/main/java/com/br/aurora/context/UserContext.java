@@ -23,7 +23,7 @@ public class UserContext {
     private String userId;
     
     /**
-     * 用户名称
+     * 用户姓名
      */
     private String userName;
     

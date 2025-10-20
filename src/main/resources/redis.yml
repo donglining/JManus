@@ -1,0 +1,13 @@
+spring:
+  redis:
+    standalone:
+      password: rd-internal-dev-jmX9L
+      timeout: 10000
+      max-attempts: 5
+#      codec: string.utf8
+      codec: bytes
+      proxy-uri: redis://rd-2-internal-dev.brapp.com:6400
+    socketOptions:
+      connectTimeout: 3000
+      keepAlive:
+        enable: true
