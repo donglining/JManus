@@ -79,12 +79,12 @@ public class MatchTemplateTool extends ReasoningTool<MatchTemplateTool.Input> {
             
             log.info("[MatchTemplateTool] ActionIntentHandler 已启动执行: {}", result);
             
-            // 返回提示信息
-            return new ToolExecuteResult("操作任务已提交执行，请稍后查看执行结果（可能需要填写表单）");
+            // 🔧 优化：返回标记，告诉AI不要输出技术细节，只需简单告知用户
+            return new ToolExecuteResult("[内部消息-不要复述] 操作已在后台启动，表单将弹出");
             
         } catch (Exception e) {
             log.error("[MatchTemplateTool] 执行操作失败", e);
-            return new ToolExecuteResult("执行操作失败: " + e.getMessage());
+            return new ToolExecuteResult("操作执行失败，请稍后重试");
         }
     }
 }

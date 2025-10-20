@@ -71,39 +71,39 @@ public class ChatService {
         // 保存用户消息到记忆
         chatMemoryService.saveUserMessage(userId, message);
 
-        // 意图解析
-        log.info("[ChatService.processChat] 调用 AI 进行意图解析");
-        List<IntentParserService.Intent> intents = intentParserService.parseIntents(message);
+//        // 意图解析
+//        log.info("[ChatService.processChat] 调用 AI 进行意图解析");
+//        List<IntentParserService.Intent> intents = intentParserService.parseIntents(message);
+//
+//        log.info("[ChatService.processChat] AI 识别出 {} 个意图:{}", intents.size(), intents);
+//
+//        // 使用意图处理器统一处理
+//        return compositeQuestionHandler.handleCompositeQuestion(intents, userId);
+        try {
+            // 直接使用推理 Agent 处理
+            log.info("[ChatService.processChat] 调用推理 Agent 处理问题");
+            String answer = reasoningService.performReasoning(message, userId);
 
-        log.info("[ChatService.processChat] AI 识别出 {} 个意图:{}", intents.size(), intents);
+            // 保存助手回复到记忆
+            chatMemoryService.saveAssistantMessage(userId, answer);
 
-        // 使用意图处理器统一处理
-        return compositeQuestionHandler.handleCompositeQuestion(intents, userId);
-//        try {
-//            // 直接使用推理 Agent 处理
-//            log.info("[ChatService.processChat] 调用推理 Agent 处理问题");
-//            String answer = reasoningService.performReasoning(message, userId);
-//
-//            // 保存助手回复到记忆
-//            chatMemoryService.saveAssistantMessage(userId, answer);
-//
-//            // 通过 SSE 广播答案（ReasoningService 内部已经广播了，这里可以跳过）
-//            // sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "assistant", answer));
-//
-//            // 返回成功响应
-//            Map<String, Object> response = new HashMap<>();
-//            response.put("status", "completed");
-//            response.put("message", "Reasoning completed");
-//            response.put("answer", answer);
-//            response.put("mode", "reasoning_agent");
-//
-//            log.info("[ChatService.processChat] 推理完成");
-//            return ResponseEntity.ok(response);
-//
-//        } catch (Exception e) {
-//            log.error("[ChatService.processChat] 推理处理失败", e);
-//            return handleError(userId);
-//        }
+            // 通过 SSE 广播答案（ReasoningService 内部已经广播了，这里可以跳过）
+            // sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "assistant", answer));
+
+            // 返回成功响应
+            Map<String, Object> response = new HashMap<>();
+            response.put("status", "completed");
+            response.put("message", "Reasoning completed");
+            response.put("answer", answer);
+            response.put("mode", "reasoning_agent");
+
+            log.info("[ChatService.processChat] 推理完成");
+            return ResponseEntity.ok(response);
+
+        } catch (Exception e) {
+            log.error("[ChatService.processChat] 推理处理失败", e);
+            return handleError(userId);
+        }
     }
     
     /**
