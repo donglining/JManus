@@ -81,20 +81,18 @@ public class DingTalkService {
     private String setAccessToken() {
         String url = "https://oapi.dingtalk.com/gettoken?appkey=" + this.dingTalkConfig.getClientId() + "&appsecret=" + this.dingTalkConfig.getClientSecret();
         JSONObject response = restTemplate.getForObject(url, JSONObject.class);
-        /**
-         * HTTP/1.1 200 OK
-         * Content-Type:application/json
-         * 
-         * {
-         * "accessToken" : "fw8ef8we8f76e6f7s8dxxxx",
-         * "expireIn" : 7200
-         * }
-         */
-        String accessToken = response.getString("accessToken");
-        Integer expireIn = response.getInteger("expireIn");
-        String redisKey = AuthConst.DING_ACCESS_TOKEN + this.dingTalkConfig.getClientId();
-        redisTemplateClient.setex(redisKey, accessToken, expireIn != null ? expireIn - 200 : 7000, TimeUnit.SECONDS);
-        log.info("钉钉AccessToken缓存成功，过期时间: {}秒", expireIn);
+        log.info("获取钉钉AccessToken: {}", response);
+        String accessToken;
+        if (response != null && response.getInteger("errcode") == 0) {
+            accessToken = response.getString("access_token");
+            Integer expireIn = response.getInteger("expire_in");
+            String redisKey = AuthConst.DING_ACCESS_TOKEN + this.dingTalkConfig.getClientId();
+            redisTemplateClient.setex(redisKey, accessToken, expireIn != null ? expireIn - 200 : 7000, TimeUnit.SECONDS);
+            log.info("钉钉AccessToken缓存成功，过期时间: {}秒", expireIn);
+        } else {
+            log.error("获取钉钉AccessToken失败，errcode: {}, errmsg: {}", response != null ? response.getInteger("errcode") : null, response != null ? response.getString("errmsg") : null);
+            throw new RuntimeException("获取钉钉AccessToken失败");
+        }
         return accessToken;
     }
 }
