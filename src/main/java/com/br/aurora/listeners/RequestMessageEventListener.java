@@ -16,6 +16,7 @@ import com.br.common.util.JsonUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 
 import lombok.extern.slf4j.Slf4j;
+import com.br.common.mq.RocketMQConsumerReadyManager;
 
 /**
  * 请求消息事件监听器
@@ -32,10 +33,17 @@ public class RequestMessageEventListener implements RocketMQListener<String> {
 
     @Autowired
     private UserInfoService userInfoService;
+
     @Override
     public void onMessage(String message) {
         try {
-            log.info("[RequestMessageEventListener.onMessage] 收到请求消息: {}", message);
+            // 第一次收到消息时标记所有消费者为已就绪（双重保险）
+            if (!RocketMQConsumerReadyManager.isAllConsumersReady()) {
+                RocketMQConsumerReadyManager.markAsReady();
+                log.info("✅ [RequestMessageEventListener] All RocketMQ consumers ready (triggered by first message)");
+            }
+            
+            log.info("📨 [RequestMessageEventListener.onMessage] 收到请求消息: {}", message);
             EventWrapper<String> eventWrapper = JsonUtil.fromJsonString(message, new TypeReference<>() {
             });
             String userId = eventWrapper.getUserId();

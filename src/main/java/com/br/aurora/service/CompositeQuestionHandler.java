@@ -9,6 +9,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
@@ -17,6 +18,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /**
@@ -33,8 +37,15 @@ public class CompositeQuestionHandler {
     @Autowired
     private List<IntentHandler> intentHandlers;
     
+    @Autowired
+    @Qualifier("intentExecutor")
+    private Executor intentExecutor;
+    
     // 策略映射：IntentType -> IntentHandler
     private Map<IntentType, IntentHandler> handlerMap = new HashMap<>();
+    
+    // 意图执行超时时间（秒）
+    private static final int INTENT_TIMEOUT_SECONDS = 30;
     
     @PostConstruct
     public void init() {
@@ -75,12 +86,13 @@ public class CompositeQuestionHandler {
     }
     
     /**
-     * 处理问题（单个或多个意图）
+     * 处理问题（单个或多个意图）- 优化版：并行执行
      * 使用策略模式自动路由到对应的 Handler
      * 
-     * 策略：
-     * 1. SIMPLE/QUERY 同步执行，立即返回结果
+     * 优化策略（参考 Jmanus 的 MapReducePlanExecutor）：
+     * 1. SIMPLE/QUERY **并行执行**，使用 CompletableFuture + 专用线程池
      * 2. ACTION 异步执行（不阻塞返回），结果通过 SSE 推送
+     * 3. 添加超时控制，避免慢查询阻塞
      * 
      * @param intents 意图列表（可能是1个或多个）
      * @param userId 用户ID
@@ -89,32 +101,73 @@ public class CompositeQuestionHandler {
     public ResponseEntity<Map<String, Object>> handleCompositeQuestion(
             List<Intent> intents, String userId) {
         
-        log.info("[CompositeQuestionHandler.handleCompositeQuestion] 开始处理意图，数量: {}", intents.size());
+        long startTime = System.currentTimeMillis();
+        log.info("🚀 [CompositeQuestionHandler.handleCompositeQuestion] 开始并行处理意图，数量: {}", intents.size());
         
-        List<IntentResult> syncResults = new ArrayList<>();
         List<Intent> actionIntents = new ArrayList<>();
+        List<CompletableFuture<IntentResult>> syncFutures = new ArrayList<>();
         
-        // 第一阶段：同步执行所有 SIMPLE、QUERY 和 REASONING 意图
+        // 第一阶段：并行执行所有 SIMPLE/QUERY 意图（使用 CompletableFuture）
         for (Intent intent : intents) {
             if (intent.getType() == IntentType.SIMPLE 
-                || intent.getType() == IntentType.QUERY
-               ) {
-                log.info("[CompositeQuestionHandler] 同步执行 {} 意图 {}: {}", 
+                || intent.getType() == IntentType.QUERY) {
+                
+                log.info("⚡ [CompositeQuestionHandler] 并行提交 {} 意图 {}: {}", 
                     intent.getType(), intent.getOrder(), intent.getContent());
                 
-                IntentResult result = executeSyncIntent(intent, userId);
-                syncResults.add(result);
+                // 使用 CompletableFuture 并行执行（参考 Jmanus 的 MapReducePlanExecutor）
+                CompletableFuture<IntentResult> future = CompletableFuture.supplyAsync(
+                    () -> executeSyncIntent(intent, userId), 
+                    intentExecutor
+                ).orTimeout(INTENT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                 .exceptionally(ex -> {
+                     log.error("❌ [CompositeQuestionHandler] 意图执行失败或超时: {}", intent.getContent(), ex);
+                     return IntentResult.failure(intent, "执行超时或失败: " + ex.getMessage());
+                 });
                 
-                logResult(result);
+                syncFutures.add(future);
+                
             } else if (intent.getType() == IntentType.ACTION) {
                 // ACTION 意图暂存，异步执行
                 actionIntents.add(intent);
             }
         }
         
+        // 等待所有 SIMPLE/QUERY 并行执行完成（使用 CompletableFuture.allOf）
+        List<IntentResult> syncResults = new ArrayList<>();
+        if (!syncFutures.isEmpty()) {
+            log.info("⏳ [CompositeQuestionHandler] 等待 {} 个并行意图执行完成...", syncFutures.size());
+            
+            try {
+                // 等待所有任务完成（参考 Jmanus 的 CompletableFuture.allOf）
+                CompletableFuture<Void> allFutures = CompletableFuture.allOf(
+                    syncFutures.toArray(new CompletableFuture[0])
+                );
+                
+                allFutures.join(); // 阻塞等待所有任务完成
+                
+                // 收集结果
+                for (CompletableFuture<IntentResult> future : syncFutures) {
+                    try {
+                        IntentResult result = future.get();
+                        syncResults.add(result);
+                        logResult(result);
+                    } catch (Exception e) {
+                        log.error("❌ [CompositeQuestionHandler] 获取意图结果失败", e);
+                    }
+                }
+                
+                long elapsed = System.currentTimeMillis() - startTime;
+                log.info("✅ [CompositeQuestionHandler] 并行执行完成，耗时: {}ms", elapsed);
+                
+            } catch (Exception e) {
+                log.error("❌ [CompositeQuestionHandler] 并行执行出现异常", e);
+            }
+        }
+        
         // 第二阶段：异步执行所有 ACTION 意图（不阻塞）
         if (!actionIntents.isEmpty()) {
-            log.info("[CompositeQuestionHandler] 所有 SIMPLE/QUERY 执行完毕，异步启动 {} 个 ACTION 意图", 
+            log.info("🔄 [CompositeQuestionHandler] 所有 SIMPLE/QUERY 执行完毕，异步启动 {} 个 ACTION 意图", 
                 actionIntents.size());
             
             // 异步执行 ACTION，不等待完成

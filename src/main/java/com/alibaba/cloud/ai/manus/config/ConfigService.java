@@ -58,10 +58,10 @@ public class ConfigService implements IConfigService, ApplicationListener<Contex
 
 	@Override
 	public void onApplicationEvent(ContextRefreshedEvent event) {
-		if (!initialized) {
-			initialized = true;
-			init();
-		}
+//		if (!initialized) {
+//			initialized = true;
+//			init();
+//		}
 	}
 
 	private void init() {

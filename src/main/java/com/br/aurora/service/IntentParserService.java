@@ -42,6 +42,9 @@ public class IntentParserService {
     @Autowired
     private PromptService promptService;
     
+    @Autowired
+    private IntentCacheService intentCacheService;
+    
     /**
      * 意图类型枚举
      */
@@ -63,14 +66,21 @@ public class IntentParserService {
     }
     
     /**
-     * 解析用户输入，识别多个意图
+     * 解析用户输入，识别多个意图（带缓存优化）
      * 
      * @param userQuery 用户输入
      * @return 意图列表
      */
     public List<Intent> parseIntents(String userQuery) {
+        // 先检查缓存
+        List<Intent> cachedIntents = intentCacheService.getIntents(userQuery);
+        if (cachedIntents != null) {
+            log.info("🎯 [IntentParserService] 使用缓存的意图解析结果，跳过 AI 调用");
+            return cachedIntents;
+        }
+        
         try {
-            log.info("[IntentParserService.parseIntents] 开始解析用户意图: {}", userQuery);
+            log.info("🤖 [IntentParserService.parseIntents] 开始 AI 意图解析: {}", userQuery);
             
             Map<String, Object> variables = new HashMap<>();
             variables.put("userQuery", userQuery);
@@ -109,7 +119,10 @@ public class IntentParserService {
             // 解析 AI 响应
             List<Intent> intents = parseAIResponse(responseContent, userQuery);
             
-            log.info("[IntentParserService.parseIntents] 成功解析出 {} 个意图", intents.size());
+            // 缓存解析结果
+            intentCacheService.putIntents(userQuery, intents);
+            
+            log.info("✅ [IntentParserService.parseIntents] 成功解析出 {} 个意图（已缓存）", intents.size());
             for (Intent intent : intents) {
                 log.info("[IntentParserService.parseIntents]   {}. [{}] {}", 
                     intent.getOrder(), intent.getType(), intent.getContent());

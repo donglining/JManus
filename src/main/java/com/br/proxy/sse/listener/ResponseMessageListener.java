@@ -6,6 +6,7 @@ import com.br.common.util.JsonUtil;
 import com.br.common.vo.ResponseMessage;
 import com.br.proxy.sse.service.SseService;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.br.common.mq.RocketMQConsumerReadyManager;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
@@ -31,7 +32,13 @@ public class ResponseMessageListener implements RocketMQListener<String> {
     @Override
     public void onMessage(String message) {
         try {
-            log.info("[ResponseMessageListener.onMessage] 收到响应消息，准备推送到SSE");
+            // 第一次收到消息时标记所有消费者为已就绪（双重保险）
+            if (!RocketMQConsumerReadyManager.isAllConsumersReady()) {
+                RocketMQConsumerReadyManager.markAsReady();
+                log.info("✅ [ResponseMessageListener] All RocketMQ consumers ready (triggered by first message)");
+            }
+            
+            log.info("📨 [ResponseMessageListener.onMessage] 收到响应消息，准备推送到SSE");
             
             // 解析消息
             EventWrapper<ResponseMessage> eventWrapper = JsonUtil.fromJsonString(
