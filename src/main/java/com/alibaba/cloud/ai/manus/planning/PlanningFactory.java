@@ -262,8 +262,9 @@ public class PlanningFactory {
 			// toolDefinitions.add(new FileMergeTool(unifiedDirectoryManager));
 			// toolDefinitions.add(new GoogleSearch());
 			// toolDefinitions.add(new PythonExecute());
-			toolDefinitions.add(new FormInputTool(objectMapper,jmanusEventPublisher));
-			toolDefinitions.add(new UserInteractionTool(objectMapper,jmanusEventPublisher));
+		toolDefinitions.add(new FormInputTool(objectMapper,jmanusEventPublisher));
+		toolDefinitions.add(new UserInteractionTool(objectMapper,jmanusEventPublisher));
+		toolDefinitions.add(new FixedFormTool(objectMapper,jmanusEventPublisher));
 			if (infiniteContextEnabled) {
 				toolDefinitions.add(new DataSplitTool(planId, manusProperties, sharedStateManager,
 						unifiedDirectoryManager, objectMapper, tableProcessingService));
