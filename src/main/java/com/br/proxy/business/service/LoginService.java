@@ -1,4 +1,4 @@
-package com.br.aurora.service;
+package com.br.proxy.business.service;
 
 import cn.hutool.crypto.SecureUtil;
 import com.alibaba.cloud.ai.manus.config.ConfigService;
@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit;
 
 @Service
 @Slf4j
-public class BrUserService {
+public class LoginService {
     @Resource
     private EmployeeOnJobService employeeOnJobService;
     @Resource

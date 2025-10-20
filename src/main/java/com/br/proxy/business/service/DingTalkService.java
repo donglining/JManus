@@ -1,4 +1,4 @@
-package com.br.aurora.service;
+package com.br.proxy.business.service;
 
 import com.alibaba.cloud.ai.manus.config.ConfigService;
 import com.alibaba.fastjson.JSONObject;
@@ -7,7 +7,6 @@ import com.br.common.consts.AuthConst;
 import com.br.common.dto.DingTalkConfig;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
