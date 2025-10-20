@@ -16,6 +16,8 @@
 
 package com.alibaba.cloud.ai.manus.coordinator.service;
 
+import com.br.common.enums.ResultEnums;
+
 import java.time.LocalDateTime;
 
 /**
@@ -51,14 +53,14 @@ public class Result<T> {
 	 * Create success result
 	 */
 	public static <T> Result<T> success(T data) {
-		return new Result<>(true, "Operation successful", null, data);
+		return new Result<>(true, "Operation successful", "0", data);
 	}
 
 	/**
 	 * Create success result (with message)
 	 */
 	public static <T> Result<T> success(T data, String message) {
-		return new Result<>(true, message, null, data);
+		return new Result<>(true, message, "0", data);
 	}
 
 	/**
@@ -66,6 +68,13 @@ public class Result<T> {
 	 */
 	public static <T> Result<T> failure(String errorCode, String message) {
 		return new Result<>(false, message, errorCode, null);
+	}
+
+	/**
+	 * Create failure result
+	 */
+	public static <T> Result<T> failure(ResultEnums enums) {
+		return new Result<>(false, enums.getMessage(), enums.getCode().toString(), null);
 	}
 
 	/**

@@ -1,12 +1,12 @@
 package com.br.aurora.controller;
 
+import com.alibaba.cloud.ai.manus.coordinator.service.Result;
 import com.br.aurora.context.UserContext;
 import com.br.aurora.service.BrUserService;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
 
@@ -19,9 +19,9 @@ public class BrUserController {
     private BrUserService brUserService;
 
     @PostMapping("/login")
-    public UserContext login(@RequestParam String code, HttpServletResponse response) {
+    public Result<UserContext>  login(@RequestParam String code, HttpServletResponse response) {
         UserContext userContext = brUserService.login(code, response);
-        return userContext;
+        return Result.success(userContext);
     }
 
     @GetMapping("/logout")
