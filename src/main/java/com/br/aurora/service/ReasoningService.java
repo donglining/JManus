@@ -78,25 +78,19 @@ public class ReasoningService {
      * @return 推理结果
      */
     public String performReasoning(String userQuery, String userId) {
-        long startTime = System.currentTimeMillis();
         try {
-            log.info("🚀 [ReasoningService] 开始推理，问题: {}", userQuery);
+            log.info("[ReasoningService] 开始推理，问题: {}", userQuery);
             
             // 获取用户上下文
-            long ctxStart = System.currentTimeMillis();
             UserContext userContext = UserContextHolder.getContext();
             if (userContext == null) {
                 userContext = userInfoService.getUserInfo(userId);
             }
-            log.info("⏱️ [性能] 用户上下文获取: {}ms", System.currentTimeMillis() - ctxStart);
             
             // 创建推理工具
-            long toolStart = System.currentTimeMillis();
             List<ToolCallback> tools = createReasoningTools(userId);
-            log.info("⏱️ [性能] 工具创建: {}ms", System.currentTimeMillis() - toolStart);
             
             // 构建推理提示词
-            long promptStart = System.currentTimeMillis();
             Map<String, Object> variables = new HashMap<>();
             variables.put("userQuery", userQuery);
             variables.put("userId", userId);
@@ -104,24 +98,22 @@ public class ReasoningService {
             
             // 渲染系统提示词
             String systemPrompt = promptService.renderPrompt("reasoning-agent", variables);
-            log.info("⏱️ [性能] Prompt渲染: {}ms", System.currentTimeMillis() - promptStart);
             
             // 获取会话ID（用于记忆）
             String conversationId = chatMemoryService.getConversationId(userId);
             
             // 🚀 性能优化：配置模型参数，强制启用工具调用
             OpenAiChatOptions chatOptions = OpenAiChatOptions.builder()
-                    .temperature(0.1)  // 极低temperature，快速决策，减少"思考"时间
-                    .maxTokens(800)    // 进一步限制token，加快生成速度
-                    .topP(0.9)         // 限制采样范围，提高响应速度
+                    .temperature(0.3)  // 降低temperature，提高工具调用准确性
+                    .maxTokens(500)   // 限制生成长度，提高响应速度
+                    .toolChoice("auto") // 自动选择最优工具
                     .build();
             
             // 获取 ChatClient
             ChatClient chatClient = llmService.getDiaChatClient();
             
             // 使用 Spring AI 的自动工具调用机制 + 会话记忆
-            long aiStart = System.currentTimeMillis();
-            log.info("🤖 [ReasoningService] 开始调用 AI（工具自动调用 + 会话记忆）");
+            log.info("[ReasoningService] 调用 AI 进行推理（支持自动工具调用和会话记忆）");
  
             
             String finalAnswer = chatClient.prompt()
@@ -137,17 +129,13 @@ public class ReasoningService {
                     .call()
                     .content();
             
-            long aiElapsed = System.currentTimeMillis() - aiStart;
-            log.info("✅ [性能] AI推理+工具调用完成: {}ms", aiElapsed);
-            
             log.info("[ReasoningService] AI 推理完成，开始检查回答内容");
             
             if (finalAnswer == null || finalAnswer.trim().isEmpty()) {
                 finalAnswer = "抱歉，我无法处理您的问题。请换个方式描述或联系相关部门。";
             }
             
-            long totalElapsed = System.currentTimeMillis() - startTime;
-            log.info("🏁 [性能] 推理总耗时: {}ms，答案长度: {}", totalElapsed, finalAnswer.length());
+            log.info("[ReasoningService] 推理完成，答案长度: {}", finalAnswer.length());
             
             // 通过 SSE 广播答案
             sseService.broadcast(userId, 
