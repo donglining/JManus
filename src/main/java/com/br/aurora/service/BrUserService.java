@@ -15,7 +15,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.springframework.beans.BeanUtils;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
@@ -32,33 +31,15 @@ public class BrUserService {
     private ConfigService configService;
     @Resource
     private RedisClientTemplate redisTemplateClient;
+    @Resource
+    private DingTalkService dingTalkService;
 
     public UserContext login(String code, HttpServletResponse response) {
-        String casDingTalkUrl = configService.getConfigValue("cas.dingTalk.url");
-        String url = casDingTalkUrl + "?code=" + code;
-        log.info("调用 CAS 获取用户信息，URL: {}, code: {}", url, code);
-        ResponseEntity<String> responseEntity = restTemplate.postForEntity(url, null, String.class);
-        log.info("CAS 返回状态码: {}", responseEntity.getStatusCode());
-        if (!responseEntity.getStatusCode().is2xxSuccessful()) {
-            log.error("调用 CAS 登录失败，status: {}, body: {}", responseEntity.getStatusCode(), responseEntity.getBody());
-            throw new RuntimeException("调用 CAS 登录失败，status: " + responseEntity.getStatusCode());
-        }
-
-        log.info("CAS 返回数据: {}", responseEntity.getBody());
-        JSONObject responseBody = JSONObject.parseObject(responseEntity.getBody());
-        Integer resultCode = responseBody.getInteger("code");
-        if (resultCode != 0) {
-            log.error("调用 CAS 登录失败，resultCode: {}, msg: {}", resultCode, responseBody.getString("msg"));
-            throw new RuntimeException("调用 CAS 登录失败，resultCode: " + resultCode + ", msg: " + responseBody.getString("msg"));
-        }
-        String result = responseBody.getString("result");
-        JSONObject jsonObject = JSONObject.parseObject(result);
-        String username = jsonObject.getString("username");
-        log.info("CAS 返回用户名: {}", username);
-        EmployeeBean employee = employeeOnJobService.getEmployeeByUsername(username);
+        String userId = dingTalkService.getUserId(code);
+        EmployeeBean employee = employeeOnJobService.getEmployeeByUsername(userId);
         if (employee == null) {
-            log.error("调用 EHR 查询用户失败，username: {}", username);
-            throw new RuntimeException("调用 EHR 查询用户失败，username: " + username);
+            log.error("调用 EHR 查询用户失败，username: {}", userId);
+            throw new RuntimeException("调用 EHR 查询用户失败，username: " + userId);
         }
         UserContext userContext = new UserContext();
         BeanUtils.copyProperties(employee, userContext);

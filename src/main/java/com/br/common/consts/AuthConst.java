@@ -9,6 +9,11 @@ public class AuthConst {
     public static String COOKIE_NAME = PROJECT_CODE + "_cookie_key";
 
     /**
+     * 钉钉 AccessToken 的 key
+     */
+    public static String DING_ACCESS_TOKEN = PROJECT_CODE + ":dingTalk:accessToken:";
+
+    /**
      * 浏览器会话有效的Session时间
      */
     public static int BROWSER_SESSION_MAX_AGE = -1;
