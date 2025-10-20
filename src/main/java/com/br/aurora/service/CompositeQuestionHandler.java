@@ -98,7 +98,7 @@ public class CompositeQuestionHandler {
         for (Intent intent : intents) {
             if (intent.getType() == IntentType.SIMPLE 
                 || intent.getType() == IntentType.QUERY
-                || intent.getType() == IntentType.REASONING) {
+               ) {
                 log.info("[CompositeQuestionHandler] 同步执行 {} 意图 {}: {}", 
                     intent.getType(), intent.getOrder(), intent.getContent());
                 
