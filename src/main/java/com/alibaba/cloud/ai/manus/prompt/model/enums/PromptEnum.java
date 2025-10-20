@@ -50,7 +50,10 @@ public enum PromptEnum {
 	PLANNING_KNOWLEDGE_BASE_ANSWER("PLANNING_KNOWLEDGE_BASE_ANSWER", MessageType.SYSTEM, PromptType.PLANNING, true,
 			"planning/knowledge-base-answer.txt"),
 	PLANNING_ANSWER_QUALITY_CHECK("PLANNING_ANSWER_QUALITY_CHECK", MessageType.SYSTEM, PromptType.PLANNING, true,
-			"planning/answer-quality-check.txt");
+			"planning/answer-quality-check.txt"),
+	// Aurora reasoning agent prompt
+	REASONING_AGENT("reasoning-agent", MessageType.SYSTEM, PromptType.PLANNING, true,
+			"reasoning/reasoning-agent.txt");
 
 	private String promptName;
 

@@ -2,7 +2,6 @@ package com.br.aurora.service;
 
 import com.alibaba.cloud.ai.manus.llm.LlmService;
 import com.alibaba.cloud.ai.manus.workspace.conversation.advisor.CustomMessageChatMemoryAdvisor;
-import com.br.aurora.service.IntentParserService.Intent;
 import com.br.common.vo.ResponseMessage;
 import com.br.proxy.sse.service.SseService;
 import lombok.extern.slf4j.Slf4j;
@@ -46,17 +45,21 @@ public class ChatService {
     private PromptBuilderService promptBuilderService;
     
     @Autowired
+    private ReasoningService reasoningService;
+
+    @Autowired
     private IntentParserService intentParserService;
-    
+
     @Autowired
     private CompositeQuestionHandler compositeQuestionHandler;
-    
+
     /**
      * 处理聊天请求的主要流程
-     * 新逻辑（三分类）：
-     * 1. SIMPLE（简单问题）→ 直接AI回答
-     * 2. QUERY（复杂查询）→ 查询知识库
-     * 3. ACTION（复杂操作）→ 匹配模板执行
+     * 新逻辑：直接使用推理 Agent 处理所有问题
+     * AI 会自主决定：
+     * 1. 需要查询什么信息（用户信息、知识库、模板）
+     * 2. 如何组合这些信息
+     * 3. 如何给出最终答案
      * 
      * @param userId 用户ID
      * @param message 用户消息
@@ -67,15 +70,40 @@ public class ChatService {
         
         // 保存用户消息到记忆
         chatMemoryService.saveUserMessage(userId, message);
-        
+
         // 意图解析
         log.info("[ChatService.processChat] 调用 AI 进行意图解析");
-        List<Intent> intents = intentParserService.parseIntents(message);
-        
+        List<IntentParserService.Intent> intents = intentParserService.parseIntents(message);
+
         log.info("[ChatService.processChat] AI 识别出 {} 个意图:{}", intents.size(), intents);
-        
+
         // 使用意图处理器统一处理
         return compositeQuestionHandler.handleCompositeQuestion(intents, userId);
+//        try {
+//            // 直接使用推理 Agent 处理
+//            log.info("[ChatService.processChat] 调用推理 Agent 处理问题");
+//            String answer = reasoningService.performReasoning(message, userId);
+//
+//            // 保存助手回复到记忆
+//            chatMemoryService.saveAssistantMessage(userId, answer);
+//
+//            // 通过 SSE 广播答案（ReasoningService 内部已经广播了，这里可以跳过）
+//            // sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "assistant", answer));
+//
+//            // 返回成功响应
+//            Map<String, Object> response = new HashMap<>();
+//            response.put("status", "completed");
+//            response.put("message", "Reasoning completed");
+//            response.put("answer", answer);
+//            response.put("mode", "reasoning_agent");
+//
+//            log.info("[ChatService.processChat] 推理完成");
+//            return ResponseEntity.ok(response);
+//
+//        } catch (Exception e) {
+//            log.error("[ChatService.processChat] 推理处理失败", e);
+//            return handleError(userId);
+//        }
     }
     
     /**

@@ -94,9 +94,11 @@ public class CompositeQuestionHandler {
         List<IntentResult> syncResults = new ArrayList<>();
         List<Intent> actionIntents = new ArrayList<>();
         
-        // 第一阶段：同步执行所有 SIMPLE 和 QUERY 意图
+        // 第一阶段：同步执行所有 SIMPLE、QUERY 和 REASONING 意图
         for (Intent intent : intents) {
-            if (intent.getType() == IntentType.SIMPLE || intent.getType() == IntentType.QUERY) {
+            if (intent.getType() == IntentType.SIMPLE 
+                || intent.getType() == IntentType.QUERY
+                || intent.getType() == IntentType.REASONING) {
                 log.info("[CompositeQuestionHandler] 同步执行 {} 意图 {}: {}", 
                     intent.getType(), intent.getOrder(), intent.getContent());
                 
