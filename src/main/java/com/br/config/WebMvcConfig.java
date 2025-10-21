@@ -13,26 +13,32 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Slf4j
 @Configuration
 public class WebMvcConfig implements WebMvcConfigurer {
+
     // 通用的url排除，多数拦截器不关注
-    private static final String[] EXCLUDE_URL_ARRAY =
-        new String[] {"/favicon.ico", "/doc.html", "/swagger-ui.html", "/swagger-resources/**",
-                "/v2/api-docs/**",
-                "/v3/api-docs/**",
-            "/webjars/**", "/ping**", "/api/websocket/**", "/api/swagger/**", "api/test/**", "/api/rpc/task/**"};
+    private static final String[] EXCLUDE_URL_ARRAY = new String[] { "/favicon.ico", "/doc.html", "/swagger-ui.html",
+            "/swagger-resources/**", "/v2/api-docs/**", "/v3/api-docs/**", "/webjars/**", "/ping**",
+            "/api/websocket/**", "/api/swagger/**", "api/test/**", "/api/rpc/task/**" };
+
+    // 登录相关排除路径
+    private static final String[] LOGIN_EXCLUDE_URL_ARRAY = new String[] { "/api/v1/user/login", // 用户登录接口
+            "/api/v1/sse", // SSE连接接口
+//			"/api/v1/sendMessage", // 发送消息接口（如需要）
+            "/static/**", // 静态资源
+            "/error" // 错误页面
+    };
 
     @Resource
     private LoginInterceptor loginInterceptor;
 
     /**
      * 重写addInterceptors方法 增加拦截/排除路径
-     *
      * @param registry
      */
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         // if (DevConfig.devMode) {
-        //     log.info("LoginConfiguration addInterceptors exit,devMode true");
-        //     return;
+        // log.info("LoginConfiguration addInterceptors exit,devMode true");
+        // return;
         // }
         // 拦截器
         fillLoginRegistration(registry);
@@ -40,9 +46,11 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     private void fillLoginRegistration(InterceptorRegistry registry) {
         // 登录拦截器
-        registry.addInterceptor(loginInterceptor).addPathPatterns("/**")
+        registry.addInterceptor(loginInterceptor)
+                .addPathPatterns("/**")
                 .excludePathPatterns(EXCLUDE_URL_ARRAY)
-                .excludePathPatterns("/api/v1/user/login");
+                .excludePathPatterns(LOGIN_EXCLUDE_URL_ARRAY);
+        log.info("登录拦截器已配置，排除路径: 通用{}个, 登录相关{}个", EXCLUDE_URL_ARRAY.length, LOGIN_EXCLUDE_URL_ARRAY.length);
     }
 
     @Bean

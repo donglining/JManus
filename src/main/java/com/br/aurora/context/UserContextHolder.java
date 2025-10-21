@@ -2,7 +2,6 @@ package com.br.aurora.context;
 
 import com.alibaba.fastjson.JSONObject;
 import com.br.aurora.component.redis.RedisClientTemplate;
-import com.br.common.util.CookieKit;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;

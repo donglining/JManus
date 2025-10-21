@@ -80,6 +80,20 @@ public class SseService {
             System.out.println("timeout");
             emitters.remove(sessionId, emitter);
         });
+        // 立即发送连接成功事件，确保SSE连接建立
+        try {
+            emitter.send(SseEmitter.event()
+                    .id(UUID.randomUUID().toString())
+                    .name("connected")
+                    .data(new ResponseData<>("connected", Map.of("sessionId", sessionId, "userId", userId))));
+            System.out.println("SSE connection established for session: " + sessionId);
+        }
+        catch (Exception e) {
+            System.out.println("Failed to send initial SSE event: " + e.getMessage());
+            emitters.remove(sessionId);
+            throw new RuntimeException("Failed to establish SSE connection", e);
+        }
+
         return emitter;
     }
 

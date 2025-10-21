@@ -128,17 +128,17 @@ public class UserInfoService {
             return true;
         }
         // dev，不用登录
-        if ("dev".equals(env)) {
-            UserContextHolder.setContext(mockUserData.get("default-user"));
-            return true;
-        }
+//        if ("dev".equals(env)) {
+//            UserContextHolder.setContext(mockUserData.get("default-user"));
+//            return true;
+//        }
         // 用户未登录，则拦截，前端跳转到指定的页面
         log.info("currentUser is null,show login tip");
         // 这里应该判断他是否登陆
         response.setCharacterEncoding("UTF-8");
         response.setContentType("text/json;charset=utf-8");
         PrintWriter pw = response.getWriter();
-        pw.println("{\"code\":403,\"message\":\"登录失效，请重新登录\"}");
+        pw.println("{\"errorCode\":403,\"message\":\"登录失效，请重新登录\"}");
         pw.flush();
         return false;
     }
