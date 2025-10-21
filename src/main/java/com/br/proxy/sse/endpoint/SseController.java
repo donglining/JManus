@@ -3,6 +3,7 @@ package com.br.proxy.sse.endpoint;
 import java.util.HashMap;
 import java.util.Map;
 
+import com.br.aurora.context.UserContextHolder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -29,7 +30,7 @@ public class SseController {
     @GetMapping("/sse")
     @CrossOrigin(origins = "*")
     public SseEmitter handleSse(String sessionId) {
-        String userId = "lining.dong";
+        String userId= UserContextHolder.getUserId();
         log.info("📡 [SSE Controller] 收到连接请求 sessionId={}, userId={}", sessionId, userId);
         return sseService.getSseEmitter(sessionId, userId);
     }
@@ -38,8 +39,8 @@ public class SseController {
     @CrossOrigin(origins = "*")
     public void sendMessage(@RequestBody String message) {
         System.out.println("message: " + message);
-        sseService.broadcast("lining.dong",ResponseMessage.text(sseService.generateId(), "user", message));
-        sseService.broadcast("lining.dong",ResponseMessage.text(sseService.generateId(), "assistant", message));
+        sseService.broadcast("UserContextHolder.getUserId()",ResponseMessage.text(sseService.generateId(), "user", message));
+        sseService.broadcast("UserContextHolder.getUserId()",ResponseMessage.text(sseService.generateId(), "assistant", message));
     }
 
     @PostMapping("/chat1")
@@ -47,7 +48,7 @@ public class SseController {
     public ResponseEntity<Map<String, Object>> handleChat(@RequestParam String sessionId, @RequestBody String message) {
         log.info("💬 [SSE Controller] 收到消息 sessionId={}, message={}", 
                  sessionId, message.length() > 50 ? message.substring(0, 50) + "..." : message);
-        messagePublisher.publishRequestMessage("lining.dong", message);
+        messagePublisher.publishRequestMessage("UserContextHolder.getUserId()", message);
         return ResponseEntity.ok(new HashMap<>());
     }
 
@@ -57,8 +58,8 @@ public class SseController {
         System.out.println("toolId: " + toolId);
         Map<String, Object> parameters = new HashMap<>();
         parameters.put("name", "testName");
-        sseService.broadcast("lining.dong",ResponseMessage.text(sseService.generateId(), "assistant", "调用工具中..."));
-        sseService.broadcast("lining.dong",ResponseData.callTool(new ResponseCallTool(toolId, parameters)));
+        sseService.broadcast("UserContextHolder.getUserId()",ResponseMessage.text(sseService.generateId(), "assistant", "调用工具中..."));
+        sseService.broadcast("UserContextHolder.getUserId()",ResponseData.callTool(new ResponseCallTool(toolId, parameters)));
     }
 
 
@@ -68,7 +69,7 @@ public class SseController {
         if (UserInteractionTool.resultFuture != null) {
             UserInteractionTool.resultFuture.complete(result);
         }
-        sseService.broadcast("lining.dong",ResponseMessage.text(sseService.generateId(), "assistant", "调用工具完成"));
+        sseService.broadcast("UserContextHolder.getUserId()",ResponseMessage.text(sseService.generateId(), "assistant", "调用工具完成"));
     }
 
 }
