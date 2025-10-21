@@ -21,8 +21,19 @@ public class EventPublisher {
     public static final String TOPIC = "AURORA-PROXY-EVENT-TOPIC";
 
 	public void sendMessage(String tag, String message) {
-        log.info("发送消息：{}, {}", tag, message);
-		rocketMQTemplate.convertAndSend(TOPIC+":"+tag, message);
+        String destination = TOPIC + ":" + tag;
+        log.info("🚀 [EventPublisher.sendMessage] 准备发送消息");
+        log.info("   📍 Destination: {}", destination);
+        log.info("   🏷️  Tag: {}", tag);
+        log.info("   📦 Message: {}", message.length() > 200 ? message.substring(0, 200) + "..." : message);
+        
+        try {
+            rocketMQTemplate.convertAndSend(destination, message);
+            log.info("✅ [EventPublisher.sendMessage] 消息发送成功: tag={}", tag);
+        } catch (Exception e) {
+            log.error("❌ [EventPublisher.sendMessage] 消息发送失败: tag={}", tag, e);
+            throw e;
+        }
 	}
 
     public void publishResponseMessage(String userId,String message) {
