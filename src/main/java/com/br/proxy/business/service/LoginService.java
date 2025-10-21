@@ -102,6 +102,7 @@ public class LoginService {
         // session数据时间，比如固定的1小时，每次访问会刷新
         log.info("cache loginUser to redis,key={},timeout={},user={}", key, sessionTimeoutSeconds, user);
         // BrRedisClient redisClient = RedisUtils.getRedisClient();
+        user.setAuroraToken(key);
         redisTemplateClient.setex(key, JSONObject.toJSONString(user), sessionTimeoutSeconds, TimeUnit.SECONDS);
         return key;
     }

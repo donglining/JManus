@@ -45,6 +45,15 @@ public class UserContextHolder {
 		return userId;
 	}
 
+	public static String getAuroraToken() {
+		String userId = "";
+		UserContext context = getContext();
+		if (context != null) {
+			userId = context.getAuroraToken();
+		}
+		return userId;
+	}
+
 	/**
 	 * 清除当前线程的用户上下文 重要：请求结束后必须调用此方法，避免内存泄漏
 	 */
@@ -64,7 +73,7 @@ public class UserContextHolder {
 			Integer sessionTimeoutSeconds, String cookieName) {
 		// key过期，得不到用户
 		// String key = CookieKit.getCookieValue(req, cookieName);
-		String key = req.getHeader("auroraToken");
+		String key = req.getHeader("Aurora-Token");
 		log.info("initCurrentUser getCookieValue cookieName={}，key={} ", cookieName, key);
 		if (StringUtils.isBlank(key)) {
 			key = req.getParameter(cookieName);
@@ -81,7 +90,7 @@ public class UserContextHolder {
 		}
 	}
 
-	private static UserContext cacheUserInfo(RedisClientTemplate redisClientTemplate, String userInfoKey) {
+	public static UserContext cacheUserInfo(RedisClientTemplate redisClientTemplate, String userInfoKey) {
 		// 缓存过期，也得不到用户
 		String userInfoStr = (String) redisClientTemplate.get(userInfoKey);
 		UserContext userContext = JSONObject.parseObject(userInfoStr, UserContext.class);

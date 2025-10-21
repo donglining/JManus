@@ -39,8 +39,8 @@ public class SseController {
     @CrossOrigin(origins = "*")
     public void sendMessage(@RequestBody String message) {
         System.out.println("message: " + message);
-        sseService.broadcast("UserContextHolder.getUserId()",ResponseMessage.text(sseService.generateId(), "user", message));
-        sseService.broadcast("UserContextHolder.getUserId()",ResponseMessage.text(sseService.generateId(), "assistant", message));
+        sseService.broadcast(UserContextHolder.getUserId(),ResponseMessage.text(sseService.generateId(), "user", message));
+        sseService.broadcast(UserContextHolder.getUserId(),ResponseMessage.text(sseService.generateId(), "assistant", message));
     }
 
     @PostMapping("/chat1")
@@ -48,7 +48,7 @@ public class SseController {
     public ResponseEntity<Map<String, Object>> handleChat(@RequestParam String sessionId, @RequestBody String message) {
         log.info("💬 [SSE Controller] 收到消息 sessionId={}, message={}", 
                  sessionId, message.length() > 50 ? message.substring(0, 50) + "..." : message);
-        messagePublisher.publishRequestMessage("UserContextHolder.getUserId()", message);
+        messagePublisher.publishRequestMessage(UserContextHolder.getAuroraToken(), message);
         return ResponseEntity.ok(new HashMap<>());
     }
 
@@ -58,8 +58,8 @@ public class SseController {
         System.out.println("toolId: " + toolId);
         Map<String, Object> parameters = new HashMap<>();
         parameters.put("name", "testName");
-        sseService.broadcast("UserContextHolder.getUserId()",ResponseMessage.text(sseService.generateId(), "assistant", "调用工具中..."));
-        sseService.broadcast("UserContextHolder.getUserId()",ResponseData.callTool(new ResponseCallTool(toolId, parameters)));
+        sseService.broadcast(UserContextHolder.getUserId(),ResponseMessage.text(sseService.generateId(), "assistant", "调用工具中..."));
+        sseService.broadcast(UserContextHolder.getUserId(),ResponseData.callTool(new ResponseCallTool(toolId, parameters)));
     }
 
 
@@ -69,7 +69,44 @@ public class SseController {
         if (UserInteractionTool.resultFuture != null) {
             UserInteractionTool.resultFuture.complete(result);
         }
-        sseService.broadcast("UserContextHolder.getUserId()",ResponseMessage.text(sseService.generateId(), "assistant", "调用工具完成"));
+        sseService.broadcast(UserContextHolder.getUserId(),ResponseMessage.text(sseService.generateId(), "assistant", "调用工具完成"));
+    }
+
+    /**
+     * 表单提交接口
+     * 接收前端提交的表单数据，通过MQ发送给Aurora层处理
+     * @param planId 计划ID
+     * @param formData 表单数据
+     * @return 响应结果
+     */
+    @PostMapping("/submitForm/{planId}")
+    @CrossOrigin(origins = "*")
+    public ResponseEntity<Map<String, Object>> submitForm(
+            @PathVariable String planId, 
+            @RequestBody Map<String, String> formData) {
+        try {
+            log.info("[SSE Controller] 收到表单提交请求 planId={}, formData={}", planId, formData);
+            
+            // 通过MQ发送表单提交消息到Aurora层
+            String userId = UserContextHolder.getUserId();
+            messagePublisher.publishFormSubmit(userId, planId, formData);
+            
+            log.info("[SSE Controller] 表单提交消息已发送到MQ");
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("status", "success");
+            response.put("message", "表单提交成功");
+            response.put("planId", planId);
+            return ResponseEntity.ok(response);
+            
+        } catch (Exception e) {
+            log.error("[SSE Controller] 表单提交失败 planId={}", planId, e);
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("status", "error");
+            errorResponse.put("message", "表单提交失败: " + e.getMessage());
+            errorResponse.put("planId", planId);
+            return ResponseEntity.status(500).body(errorResponse);
+        }
     }
 
 }

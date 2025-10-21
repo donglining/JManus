@@ -1,23 +1,21 @@
 package com.br.aurora.listeners;
 
+import com.br.aurora.component.redis.RedisClientTemplate;
 import com.br.aurora.context.UserContext;
 import com.br.aurora.context.UserContextHolder;
-import com.br.aurora.service.UserInfoService;
-import org.apache.rocketmq.spring.annotation.ConsumeMode;
-import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
-import org.apache.rocketmq.spring.core.RocketMQListener;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.scheduling.annotation.Async;
-import org.springframework.stereotype.Component;
-
 import com.br.aurora.service.ChatService;
+import com.br.common.mq.RocketMQConsumerReadyManager;
 import com.br.common.publisher.EventPublisher;
 import com.br.common.publisher.EventWrapper;
 import com.br.common.util.JsonUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
-
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import com.br.common.mq.RocketMQConsumerReadyManager;
+import org.apache.rocketmq.spring.annotation.ConsumeMode;
+import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
+import org.apache.rocketmq.spring.core.RocketMQListener;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Component;
 
 /**
  * 请求消息事件监听器
@@ -34,11 +32,11 @@ import com.br.common.mq.RocketMQConsumerReadyManager;
 )
 public class RequestMessageEventListener implements RocketMQListener<String> {
 
-    @Autowired
+    @Resource
     private ChatService chatService;
 
-    @Autowired
-    private UserInfoService userInfoService;
+    @Resource
+    private RedisClientTemplate redisClientTemplate;
 
     @Override
     public void onMessage(String message) {
@@ -52,11 +50,12 @@ public class RequestMessageEventListener implements RocketMQListener<String> {
             log.info("📨 [RequestMessageEventListener.onMessage] 收到请求消息: {}", message);
             EventWrapper<String> eventWrapper = JsonUtil.fromJsonString(message, new TypeReference<>() {
             });
-            String userId = eventWrapper.getUserId();
+            // getUserId() 实际上返回的是 token（从 EventPublisher 传递过来）
+            String token = eventWrapper.getUserId();
             String userMessage = eventWrapper.getData();
             
             // 异步处理聊天请求，避免阻塞消息队列
-            processMessageAsync(userId, userMessage);
+            processMessageAsync(token, userMessage);
             
         } catch (Exception e) {
             log.error("[RequestMessageEventListener.onMessage] 处理请求消息时出现异常: {}", message, e);
@@ -65,20 +64,35 @@ public class RequestMessageEventListener implements RocketMQListener<String> {
     
     /**
      * 异步处理聊天消息
-     * @param userId 用户ID
+     * @param token 用户token
      * @param userMessage 用户消息
      */
     @Async
-    public void processMessageAsync(String userId, String userMessage) {
+    public void processMessageAsync(String token, String userMessage) {
         try {
-            log.info("[RequestMessageEventListener.processMessageAsync] 开始异步处理, 用户: {}, 消息: {}", userId, userMessage);
-            // 设置用户上下文
-            UserContext userContext = userInfoService.getUserInfo(userId);
-            UserContextHolder.setContext(userContext);
-            chatService.processChat(userId, userMessage);
-            log.info("[RequestMessageEventListener.processMessageAsync] 处理完成, 用户: {}", userId);
+            log.info("[RequestMessageEventListener.processMessageAsync] 开始异步处理, token: {}, 消息: {}", token, userMessage);
+            
+            // ⚠️ 重要：设置用户上下文到ThreadLocal（跨线程通信必须重新设置）
+            // cacheUserInfo 方法内部会自动调用 setContext
+            UserContext userContext = UserContextHolder.cacheUserInfo(redisClientTemplate, token);
+            
+            if (userContext != null) {
+                String userId = userContext.getUserId();
+                log.info("[RequestMessageEventListener.processMessageAsync] 用户上下文已设置: userId={}, userName={}", 
+                    userId, userContext.getUserName());
+                
+                // 处理聊天请求
+                chatService.processChat(userId, userMessage);
+            } else {
+                log.warn("[RequestMessageEventListener.processMessageAsync] 未找到用户信息, token: {}", token);
+            }
+            
         } catch (Exception e) {
-            log.error("[RequestMessageEventListener.processMessageAsync] 处理失败, 用户: {}, 消息: {}", userId, userMessage, e);
+            log.error("[RequestMessageEventListener.processMessageAsync] 处理失败, token: {}, 消息: {}", token, userMessage, e);
+        } finally {
+            // 清理用户上下文，避免内存泄漏
+            UserContextHolder.clear();
+            log.debug("[RequestMessageEventListener.processMessageAsync] 用户上下文已清理");
         }
     }
 

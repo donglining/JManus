@@ -55,12 +55,27 @@ public class EventPublisher {
         sendMessage("call-tool", JsonUtil.toJsonString(new EventWrapper<>(userId, callTool)));
     }
 
-    public void publishRequestMessage(String userId, String message) {
+    public void publishRequestMessage(String token, String message) {
         log.info("发送请求消息：{}", message);
 
         waitForConsumerReady();
 
-        sendMessage("request-message", JsonUtil.toJsonString(new EventWrapper<>(userId, message)));
+        sendMessage("request-message", JsonUtil.toJsonString(new EventWrapper<>(token, message)));
+    }
+
+    /**
+     * 发送表单提交消息
+     * @param userId 用户ID
+     * @param planId 计划ID
+     * @param formData 表单数据
+     */
+    public void publishFormSubmit(String userId, String planId, java.util.Map<String, String> formData) {
+        log.info("发送表单提交消息: planId={}, userId={}", planId, userId);
+        waitForConsumerReady();
+        
+        com.br.common.vo.FormSubmitRequest formSubmitRequest = 
+            new com.br.common.vo.FormSubmitRequest(planId, formData);
+        sendMessage("form-submit", JsonUtil.toJsonString(new EventWrapper<>(userId, formSubmitRequest)));
     }
 
     /**
