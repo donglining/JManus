@@ -3,6 +3,7 @@ package com.br.proxy.sse.endpoint;
 import java.util.HashMap;
 import java.util.Map;
 
+import com.alibaba.cloud.ai.manus.coordinator.service.Result;
 import com.br.aurora.context.UserContextHolder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -46,9 +47,10 @@ public class SseController {
     @PostMapping("/chat1")
     @CrossOrigin(origins = "*")
     public ResponseEntity<Map<String, Object>> handleChat(@RequestParam String sessionId, @RequestBody String message) {
-        log.info("💬 [SSE Controller] 收到消息 sessionId={}, message={}", 
-                 sessionId, message.length() > 50 ? message.substring(0, 50) + "..." : message);
-        messagePublisher.publishRequestMessage("UserContextHolder.getUserId()", message);
+        String userId = UserContextHolder.getUserId();
+        log.info("💬 [SSE Controller] 收到消息 userId={}, sessionId={}, message={}", 
+                 userId, sessionId, message.length() > 50 ? message.substring(0, 50) + "..." : message);
+        messagePublisher.publishRequestMessage(userId, sessionId, message);
         return ResponseEntity.ok(new HashMap<>());
     }
 
@@ -81,7 +83,7 @@ public class SseController {
      */
     @PostMapping("/submitForm/{planId}")
     @CrossOrigin(origins = "*")
-    public ResponseEntity<Map<String, Object>> submitForm(
+    public Result<Map<String, Object>> submitForm(
             @PathVariable String planId, 
             @RequestBody Map<String, String> formData) {
         try {
@@ -97,15 +99,11 @@ public class SseController {
             response.put("status", "success");
             response.put("message", "表单提交成功");
             response.put("planId", planId);
-            return ResponseEntity.ok(response);
+            return Result.success(response);
             
         } catch (Exception e) {
             log.error("[SSE Controller] 表单提交失败 planId={}", planId, e);
-            Map<String, Object> errorResponse = new HashMap<>();
-            errorResponse.put("status", "error");
-            errorResponse.put("message", "表单提交失败: " + e.getMessage());
-            errorResponse.put("planId", planId);
-            return ResponseEntity.status(500).body(errorResponse);
+            return Result.failure("500","表单提交失败: "+planId+"错误信息："+e.getMessage());
         }
     }
 

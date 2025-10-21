@@ -41,26 +41,26 @@ public class ChatMemoryService {
     }
     
     /**
-     * 根据 userId 生成 conversationId
-     * 同一个用户使用同一个 conversationId，保持会话连续性
-     * @param userId 用户ID
+     * 根据 sessionId 生成 conversationId
+     * 每个session使用独立的 conversationId，确保不同会话窗口的记忆隔离
+     * @param sessionId 会话ID
      * @return conversationId
      */
-    public String getConversationId(String userId) {
-        return "chat-" + userId;
+    public String getConversationId(String sessionId) {
+        return "conversation-" + sessionId;
     }
     
     /**
      * 保存用户消息到记忆
-     * @param userId 用户ID
+     * @param sessionId 会话ID
      * @param message 用户消息内容
      */
-    public void saveUserMessage(String userId, String message) {
+    public void saveUserMessage(String sessionId, String message) {
         try {
-            String conversationId = getConversationId(userId);
+            String conversationId = getConversationId(sessionId);
             UserMessage userMessage = new UserMessage(message);
             getChatMemory().add(conversationId, userMessage);
-            log.debug("[ChatMemoryService] 保存用户消息到记忆, userId={}, conversationId={}", userId, conversationId);
+            log.debug("[ChatMemoryService] 保存用户消息到记忆, sessionId={}, conversationId={}", sessionId, conversationId);
         } catch (Exception e) {
             log.error("[ChatMemoryService] 保存用户消息失败", e);
         }
@@ -68,32 +68,42 @@ public class ChatMemoryService {
     
     /**
      * 保存助手回复到记忆
-     * @param userId 用户ID
+     * @param sessionId 会话ID
      * @param response 助手回复内容
      */
-    public void saveAssistantMessage(String userId, String response) {
+    public void saveAssistantMessage(String sessionId, String response) {
         try {
-            String conversationId = getConversationId(userId);
+            String conversationId = getConversationId(sessionId);
             AssistantMessage assistantMessage = new AssistantMessage(response);
             getChatMemory().add(conversationId, assistantMessage);
-            log.debug("[ChatMemoryService] 保存助手回复到记忆, userId={}, conversationId={}", userId, conversationId);
+            log.debug("[ChatMemoryService] 保存助手回复到记忆, sessionId={}, conversationId={}", sessionId, conversationId);
         } catch (Exception e) {
             log.error("[ChatMemoryService] 保存助手回复失败", e);
         }
     }
     
     /**
-     * 清空指定用户的对话记忆
+     * 清空指定会话的对话记忆
+     * @param sessionId 会话ID
+     */
+    public void clearSessionMemory(String sessionId) {
+        try {
+            String conversationId = getConversationId(sessionId);
+            getChatMemory().clear(conversationId);
+            log.info("[ChatMemoryService] 已清空会话对话记忆, sessionId={}, conversationId={}", sessionId, conversationId);
+        } catch (Exception e) {
+            log.error("[ChatMemoryService] 清空会话记忆失败", e);
+        }
+    }
+    
+    /**
+     * 向后兼容：根据userId清空记忆（已废弃，建议使用clearSessionMemory）
+     * @deprecated 使用 clearSessionMemory(String sessionId) 替代
      * @param userId 用户ID
      */
+    @Deprecated
     public void clearUserMemory(String userId) {
-        try {
-            String conversationId = getConversationId(userId);
-            getChatMemory().clear(conversationId);
-            log.info("[ChatMemoryService] 已清空用户对话记忆, userId={}, conversationId={}", userId, conversationId);
-        } catch (Exception e) {
-            log.error("[ChatMemoryService] 清空用户记忆失败", e);
-        }
+        clearSessionMemory(userId);
     }
 }
 

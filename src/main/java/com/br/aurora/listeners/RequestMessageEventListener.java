@@ -51,10 +51,19 @@ public class RequestMessageEventListener implements RocketMQListener<String> {
             EventWrapper<String> eventWrapper = JsonUtil.fromJsonString(message, new TypeReference<>() {
             });
             String userId = eventWrapper.getUserId();
+            String sessionId = eventWrapper.getSessionId();
             String userMessage = eventWrapper.getData();
             
+            // 如果sessionId为空，使用userId作为默认值（向后兼容）
+            if (sessionId == null || sessionId.isEmpty()) {
+                sessionId = userId;
+                log.warn("[RequestMessageEventListener.onMessage] sessionId为空，使用userId作为默认值: {}", userId);
+            }
+            
+            log.info("📨 [RequestMessageEventListener.onMessage] userId={}, sessionId={}", userId, sessionId);
+            
             // 异步处理聊天请求，避免阻塞消息队列
-            processMessageAsync(userId, userMessage);
+            processMessageAsync(userId, sessionId, userMessage);
             
         } catch (Exception e) {
             log.error("[RequestMessageEventListener.onMessage] 处理请求消息时出现异常: {}", message, e);
@@ -64,16 +73,19 @@ public class RequestMessageEventListener implements RocketMQListener<String> {
     /**
      * 异步处理聊天消息
      * @param userId 用户ID
+     * @param sessionId 会话ID
      * @param userMessage 用户消息
      */
     @Async
-    public void processMessageAsync(String userId, String userMessage) {
+    public void processMessageAsync(String userId, String sessionId, String userMessage) {
         try {
-            log.info("[RequestMessageEventListener.processMessageAsync] 开始异步处理, 用户: {}, 消息: {}", userId, userMessage);
-            // 设置用户上下文
-            chatService.processChat(userId, userMessage);
+            log.info("[RequestMessageEventListener.processMessageAsync] 开始异步处理, 用户: {}, 会话: {}, 消息: {}", 
+                userId, sessionId, userMessage);
+            // 处理聊天请求
+            chatService.processChat(userId, sessionId, userMessage);
         } catch (Exception e) {
-            log.error("[RequestMessageEventListener.processMessageAsync] 处理失败, 用户: {}, 消息: {}", userId, userMessage, e);
+            log.error("[RequestMessageEventListener.processMessageAsync] 处理失败, 用户: {}, 会话: {}, 消息: {}", 
+                userId, sessionId, userMessage, e);
         }
     }
 
