@@ -3,11 +3,9 @@ package com.br.aurora.listeners;
 import com.br.aurora.component.redis.RedisClientTemplate;
 import com.br.aurora.context.UserContext;
 import com.br.aurora.context.UserContextHolder;
-import com.br.aurora.service.UserInfoService;
 import org.apache.rocketmq.spring.annotation.ConsumeMode;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
@@ -66,10 +64,10 @@ public class RequestMessageEventListener implements RocketMQListener<String> {
             // 如果sessionId为空，使用userId作为默认值（向后兼容）
             if (sessionId == null || sessionId.isEmpty()) {
                 sessionId = token;
-                log.warn("[RequestMessageEventListener.onMessage] sessionId为空，使用userId作为默认值: {}", userId);
+                log.warn("[RequestMessageEventListener.onMessage] sessionId为空，使用userId作为默认值: {}", token);
             }
 
-            log.info("📨 [RequestMessageEventListener.onMessage] userId={}, sessionId={}", userId, sessionId);
+            log.info("📨 [RequestMessageEventListener.onMessage] userId={}, sessionId={}", token, sessionId);
 
             // 异步处理聊天请求，避免阻塞消息队列
             processMessageAsync(token, sessionId, userMessage);
