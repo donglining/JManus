@@ -1,4 +1,4 @@
-package com.br.config;
+package com.br.aurora.config;
 
 import com.brgroup.redis.config.BrRedisConfig;
 import com.brgroup.redis.config.RedisClientProperties;

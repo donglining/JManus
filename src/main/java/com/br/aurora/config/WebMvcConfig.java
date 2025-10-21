@@ -1,4 +1,4 @@
-package com.br.config;
+package com.br.aurora.config;
 
 import com.br.aurora.component.interceptor.LoginInterceptor;
 import jakarta.annotation.Resource;

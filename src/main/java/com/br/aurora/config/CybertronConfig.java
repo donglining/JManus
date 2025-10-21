@@ -1,4 +1,4 @@
-package com.br.config;
+package com.br.aurora.config;
 
 import com.br.tool.cybertron.ConnectionPool;
 import com.br.tool.cybertron.PoolConfig;
