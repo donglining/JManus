@@ -27,8 +27,6 @@ import reactor.core.publisher.Flux;
 import java.util.*;
 import java.util.concurrent.Executor;
 
-import static org.springframework.ai.chat.memory.ChatMemory.CONVERSATION_ID;
-
 /**
  * 推理服务
  * 实现通用的推理能力，让AI自主决定如何回答用户问题
@@ -76,11 +74,12 @@ public class ReasoningService {
      * 
      * @param userQuery 用户问题
      * @param userId 用户ID
+     * @param sessionId 会话ID（用于记忆隔离）
      * @return 推理结果
      */
-    public String performReasoning(String userQuery, String userId) {
+    public String performReasoning(String userQuery, String userId, String sessionId) {
         try {
-            log.info("[ReasoningService] 开始推理，问题: {}", userQuery);
+            log.info("[ReasoningService] 开始推理，用户: {}, 会话: {}, 问题: {}", userId, sessionId, userQuery);
             
             // 获取用户上下文
             UserContext userContext = UserContextHolder.getContext();
@@ -100,8 +99,8 @@ public class ReasoningService {
             // 渲染系统提示词
             String systemPrompt = promptService.renderPrompt("reasoning-agent", variables);
             
-            // 获取会话ID（用于记忆）
-            String conversationId = chatMemoryService.getConversationId(userId);
+            // 获取会话ID（用于记忆）- 使用sessionId而不是userId
+            String conversationId = chatMemoryService.getConversationId(sessionId);
             
             //性能优化：配置模型参数，强制启用工具调用
             OpenAiChatOptions chatOptions = OpenAiChatOptions.builder()
@@ -120,21 +119,20 @@ public class ReasoningService {
             String messageId = sseService.generateId();
             StringBuilder fullAnswer = new StringBuilder();
             
-            // 流式调用 AI
+            // 流式调用 AI（使用sessionId隔离记忆）
             Flux<String> contentStream = chatClient.prompt()
                     .system(systemPrompt)
                     .user(userQuery)
                     .options(chatOptions)
                     .toolCallbacks(tools)
-                    .advisors(advisor -> advisor.param(CONVERSATION_ID, conversationId))
                     .advisors(CustomMessageChatMemoryAdvisor
                         .builder(chatMemoryService.getChatMemory(), userQuery, CustomMessageChatMemoryAdvisor.AdvisorType.BEFORE)
-                        .conversationId(conversationId)
+                        .conversationId(conversationId) 
                         .build())
-                    .stream()  // ✅ 使用流式调用
+                    .stream()  
                     .content();
             
-            // ✅ 订阅流式响应，实时推送每个 token（修复版）
+            //  订阅流式响应，实时推送每个 token（修复版）
             contentStream
                     .doOnNext(chunk -> {
                         if (chunk != null && !chunk.isEmpty()) {
@@ -148,12 +146,12 @@ public class ReasoningService {
                         }
                     })
                     .doOnError(error -> {
-                        log.error("❌ [ReasoningService] 流式推理出错", error);
+                        log.error(" [ReasoningService] 流式推理出错", error);
                     })
                     .doOnComplete(() -> {
-                        log.info("✅ [ReasoningService] 流式推理完成，总长度: {}", fullAnswer.length());
+                        log.info(" [ReasoningService] 流式推理完成，总长度: {}", fullAnswer.length());
                     })
-                    .collectList()  // ✅ 收集所有元素（这样才会触发 doOnNext）
+                    .collectList()  //  收集所有元素（这样才会触发 doOnNext）
                     .block(); // 阻塞等待完成
             
             String finalAnswer = fullAnswer.toString();
@@ -176,6 +174,8 @@ public class ReasoningService {
             return "抱歉，处理您的问题时出现错误：" + e.getMessage();
         }
     }
+    
+
     
     /**
      * 创建推理工具集

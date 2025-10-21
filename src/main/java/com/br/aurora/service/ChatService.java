@@ -14,8 +14,6 @@ import org.springframework.stereotype.Service;
 import java.util.HashMap;
 import java.util.Map;
 
-import static org.springframework.ai.chat.memory.ChatMemory.CONVERSATION_ID;
-
 /**
  * 聊天服务
  * 负责协调用户对话的整体流程：问题分类、知识库查询、模板执行
@@ -61,14 +59,15 @@ public class ChatService {
      * 3. 如何给出最终答案
      * 
      * @param userId 用户ID
+     * @param sessionId 会话ID（用于记忆隔离）
      * @param message 用户消息
      * @return 响应结果
      */
-    public ResponseEntity<Map<String, Object>> processChat(String userId, String message) {
-        log.info("[ChatService.processChat] 开始处理聊天请求，用户: {}", userId);
+    public ResponseEntity<Map<String, Object>> processChat(String userId, String sessionId, String message) {
+        log.info("[ChatService.processChat] 开始处理聊天请求，用户: {}, 会话: {}", userId, sessionId);
         
-        // 保存用户消息到记忆
-        chatMemoryService.saveUserMessage(userId, message);
+        // 保存用户消息到记忆（使用sessionId隔离记忆）
+        chatMemoryService.saveUserMessage(sessionId, message);
 
 //        // 意图解析
 //        log.info("[ChatService.processChat] 调用 AI 进行意图解析");
@@ -77,14 +76,14 @@ public class ChatService {
 //        log.info("[ChatService.processChat] AI 识别出 {} 个意图:{}", intents.size(), intents);
 //
 //        // 使用意图处理器统一处理
-//        return compositeQuestionHandler.handleCompositeQuestion(intents, userId);
+//        return compositeQuestionHandler.handleCompositeQuestion(intents, userId, sessionId);
         try {
             // 直接使用推理 Agent 处理
             log.info("[ChatService.processChat] 调用推理 Agent 处理问题");
-            String answer = reasoningService.performReasoning(message, userId);
+            String answer = reasoningService.performReasoning(message, userId, sessionId);
 
-            // 保存助手回复到记忆
-            chatMemoryService.saveAssistantMessage(userId, answer);
+            // 保存助手回复到记忆（使用sessionId隔离记忆）
+            chatMemoryService.saveAssistantMessage(sessionId, answer);
 
             // 通过 SSE 广播答案（ReasoningService 内部已经广播了，这里可以跳过）
             // sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "assistant", answer));
@@ -95,6 +94,7 @@ public class ChatService {
             response.put("message", "Reasoning completed");
             response.put("answer", answer);
             response.put("mode", "reasoning_agent");
+            response.put("sessionId", sessionId);
 
             log.info("[ChatService.processChat] 推理完成");
             return ResponseEntity.ok(response);
@@ -105,6 +105,7 @@ public class ChatService {
         }
     }
     
+
     /**
      * 处理复杂查询（QUERY）- 查询知识库
      * @param message 用户消息
@@ -121,7 +122,7 @@ public class ChatService {
                 && cybertronService.isValidKnowledgeAnswer(message, knowledgeAnswer)) {
                 
                 log.info("✅ 知识库检索到有效答案，通过AI重新组织回答");
-                return handleKnowledgeBaseAnswer(message, knowledgeAnswer, userId);
+//                return handleKnowledgeBaseAnswer(message, knowledgeAnswer, userId);
             }
             
             log.warn("⚠️ 知识库未找到有效答案");
@@ -142,7 +143,7 @@ public class ChatService {
             return ResponseEntity.ok(response);
             
         } catch (Exception e) {
-            log.error("❌ 知识库查询失败", e);
+            log.error(" 知识库查询失败", e);
             return handleError(userId);
         }
     }
@@ -155,17 +156,17 @@ public class ChatService {
      */
     private ResponseEntity<Map<String, Object>> handleComplexAction(String message, String userId) {
         try {
-            log.info("🔧 开始智能匹配计划模板...");
+            log.info(" 开始智能匹配计划模板...");
             String planTemplateId = planService.matchPlanTemplate(message);
             
             // 找到模板 - 执行模板
             if (planTemplateId != null && !planTemplateId.trim().isEmpty()) {
-                log.info("✅ 匹配到计划模板，执行: {}", planTemplateId);
+                log.info(" 匹配到计划模板，执行: {}", planTemplateId);
                 return planService.executePlan(planTemplateId, message, userId);
             }
             
             // 没有找到模板 - 返回友好提示
-            log.warn("⚠️ 未找到合适的计划模板");
+            log.warn(" 未找到合适的计划模板");
             
             String fallbackMessage = "很抱歉，我目前还不支持执行这类任务。您可以：\n" +
                     "1. 查看我支持的功能列表\n" +
@@ -182,7 +183,7 @@ public class ChatService {
             return ResponseEntity.ok(response);
             
         } catch (Exception e) {
-            log.error("❌ 匹配模板失败", e);
+            log.error(" 匹配模板失败", e);
             return handleError(userId);
         }
     }
@@ -191,22 +192,23 @@ public class ChatService {
      * 处理简单问题 - 生成个性化 AI 回答
      * @param message 用户消息
      * @param userId 用户ID
+     * @param sessionId 会话ID（用于记忆隔离）
      * @return 响应结果
      */
-    public ResponseEntity<Map<String, Object>> handleSimpleQuestion(String message, String userId) {
+    public ResponseEntity<Map<String, Object>> handleSimpleQuestion(String message, String userId, String sessionId) {
         try {
-            log.info("[ChatService.handleSimpleQuestion] 开始生成简单问题的 AI 回答");
+            log.info("[ChatService.handleSimpleQuestion] 开始生成简单问题的 AI 回答, userId={}, sessionId={}", 
+                userId, sessionId);
             
             // 构建个性化提示词
             String systemPrompt = promptBuilderService.buildPersonalizedPrompt();
-            String conversationId = chatMemoryService.getConversationId(userId);
+            String conversationId = chatMemoryService.getConversationId(sessionId);  
             
-            // 调用 AI 生成回答（使用记忆）
+            // 调用 AI 生成回答（使用sessionId隔离记忆）
             ChatClient chatClient = llmService.getDiaChatClient();
             String answer = chatClient.prompt()
                     .system(systemPrompt)
                     .user(message)
-                    .advisors(advisor -> advisor.param(CONVERSATION_ID, conversationId))
                     .advisors(CustomMessageChatMemoryAdvisor
                         .builder(chatMemoryService.getChatMemory(), message, CustomMessageChatMemoryAdvisor.AdvisorType.BEFORE)
                         .conversationId(conversationId)
@@ -216,8 +218,8 @@ public class ChatService {
             
             log.info("[ChatService.handleSimpleQuestion] AI 回答生成完成，长度: {}", answer != null ? answer.length() : 0);
             
-            // 保存助手回复到记忆
-            chatMemoryService.saveAssistantMessage(userId, answer);
+            // 保存助手回复到记忆（使用sessionId）
+            chatMemoryService.saveAssistantMessage(sessionId, answer); 
             
             // 通过SSE广播AI的回答
             sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "assistant", answer));
@@ -228,6 +230,7 @@ public class ChatService {
             response.put("message", "Simple question answered by AI assistant");
             response.put("answer", answer);
             response.put("isSimpleQuestion", true);
+            response.put("sessionId", sessionId);
             
             return ResponseEntity.ok(response);
             
@@ -242,34 +245,35 @@ public class ChatService {
      * @param userQuestion 用户原始问题
      * @param knowledgeAnswer 知识库返回的答案
      * @param userId 用户ID
+     * @param sessionId 会话ID（用于记忆隔离）
      * @return 响应结果
      */
     public ResponseEntity<Map<String, Object>> handleKnowledgeBaseAnswer(
-            String userQuestion, String knowledgeAnswer, String userId) {
+            String userQuestion, String knowledgeAnswer, String userId, String sessionId) {
         try {
-            log.info("[ChatService.handleKnowledgeBaseAnswer] 开始基于知识库内容生成个性化 AI 回答");
+            log.info("[ChatService.handleKnowledgeBaseAnswer] 开始基于知识库内容生成个性化 AI 回答, userId={}, sessionId={}", 
+                userId, sessionId);
             
             // 构建知识库回答的系统提示词
             String systemPrompt = promptBuilderService.buildKnowledgeBasePrompt(knowledgeAnswer);
-            String conversationId = chatMemoryService.getConversationId(userId);
+            String conversationId = chatMemoryService.getConversationId(sessionId);  // ✅ 使用sessionId
             
-            // 调用 AI 生成回答（使用记忆）
+            // 调用 AI 生成回答（使用sessionId隔离记忆）
             ChatClient chatClient = llmService.getDiaChatClient();
             String answer = chatClient.prompt()
                     .system(systemPrompt)
                     .user(userQuestion)
-                    .advisors(advisor -> advisor.param(CONVERSATION_ID, conversationId))
                     .advisors(CustomMessageChatMemoryAdvisor
                         .builder(chatMemoryService.getChatMemory(), userQuestion, CustomMessageChatMemoryAdvisor.AdvisorType.BEFORE)
-                        .conversationId(conversationId)
+                        .conversationId(conversationId)  // ✅ 直接设置conversationId，基于sessionId
                         .build())
                     .call()
                     .content();
             
             log.info("[ChatService.handleKnowledgeBaseAnswer] AI 回答生成完成，长度: {}", answer != null ? answer.length() : 0);
             
-            // 保存助手回复到记忆
-            chatMemoryService.saveAssistantMessage(userId, answer);
+            // 保存助手回复到记忆（使用sessionId）
+            chatMemoryService.saveAssistantMessage(sessionId, answer);  // ✅ 使用sessionId
             
             // 通过SSE广播AI的回答
             sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "assistant", answer));
@@ -281,6 +285,7 @@ public class ChatService {
             response.put("answer", answer);
             response.put("source", "cybertron_knowledge_base");
             response.put("isKnowledgeBase", true);
+            response.put("sessionId", sessionId);
             
             return ResponseEntity.ok(response);
             
@@ -289,6 +294,8 @@ public class ChatService {
             return handleError(userId);
         }
     }
+    
+
     
     /**
      * 处理错误情况

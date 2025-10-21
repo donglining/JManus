@@ -55,12 +55,29 @@ public class EventPublisher {
         sendMessage("call-tool", JsonUtil.toJsonString(new EventWrapper<>(userId, callTool)));
     }
 
-    public void publishRequestMessage(String token, String message) {
-        log.info("发送请求消息：{}", message);
+    /**
+     * 发送请求消息（带sessionId）
+     * @param userId 用户ID
+     * @param sessionId 会话ID
+     * @param message 消息内容
+     */
+    public void publishRequestMessage(String userId, String sessionId, String message) {
+        log.info("发送请求消息：userId={}, sessionId={}, message={}", userId, sessionId, message);
 
         waitForConsumerReady();
 
-        sendMessage("request-message", JsonUtil.toJsonString(new EventWrapper<>(token, message)));
+        sendMessage("request-message", JsonUtil.toJsonString(new EventWrapper<>(userId, sessionId, message)));
+    }
+    
+    /**
+     * 发送请求消息（向后兼容，不带sessionId）
+     * @deprecated 建议使用 publishRequestMessage(String userId, String sessionId, String message)
+     * @param userId 用户ID  
+     * @param message 消息内容
+     */
+    @Deprecated
+    public void publishRequestMessage(String userId, String message) {
+        publishRequestMessage(userId, userId, message);  // 使用userId作为sessionId
     }
 
     /**

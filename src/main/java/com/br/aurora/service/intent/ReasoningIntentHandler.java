@@ -32,9 +32,9 @@ public class ReasoningIntentHandler implements IntentHandler {
     public String handle(Intent intent, String userId) {
         try {
             log.info("[ReasoningIntentHandler.handle] 开始推理，问题: {}", intent.getContent());
-            
+            String sessionId = sseService.generateId();
             // 使用 ReasoningService 进行推理
-            String answer = reasoningService.performReasoning(intent.getContent(), userId);
+            String answer = reasoningService.performReasoning(intent.getContent(), userId,sessionId);
             
             log.info("[ReasoningIntentHandler.handle] 推理完成，答案长度: {}", answer.length());
             

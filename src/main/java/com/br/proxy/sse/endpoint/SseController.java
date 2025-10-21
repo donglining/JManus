@@ -3,6 +3,7 @@ package com.br.proxy.sse.endpoint;
 import java.util.HashMap;
 import java.util.Map;
 
+import com.alibaba.cloud.ai.manus.coordinator.service.Result;
 import com.br.aurora.context.UserContextHolder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -48,7 +49,7 @@ public class SseController {
     public ResponseEntity<Map<String, Object>> handleChat(@RequestParam String sessionId, @RequestBody String message) {
         log.info("💬 [SSE Controller] 收到消息 sessionId={}, message={}", 
                  sessionId, message.length() > 50 ? message.substring(0, 50) + "..." : message);
-        messagePublisher.publishRequestMessage(UserContextHolder.getAuroraToken(), message);
+        messagePublisher.publishRequestMessage(UserContextHolder.getAuroraToken(),sessionId, message);
         return ResponseEntity.ok(new HashMap<>());
     }
 
@@ -69,7 +70,7 @@ public class SseController {
         if (UserInteractionTool.resultFuture != null) {
             UserInteractionTool.resultFuture.complete(result);
         }
-        sseService.broadcast(UserContextHolder.getUserId(),ResponseMessage.text(sseService.generateId(), "assistant", "调用工具完成"));
+        sseService.broadcast("UserContextHolder.getUserId()",ResponseMessage.text(sseService.generateId(), "assistant", "调用工具完成"));
     }
 
     /**
@@ -81,31 +82,27 @@ public class SseController {
      */
     @PostMapping("/submitForm/{planId}")
     @CrossOrigin(origins = "*")
-    public ResponseEntity<Map<String, Object>> submitForm(
-            @PathVariable String planId, 
+    public Result<Map<String, Object>> submitForm(
+            @PathVariable String planId,
             @RequestBody Map<String, String> formData) {
         try {
             log.info("[SSE Controller] 收到表单提交请求 planId={}, formData={}", planId, formData);
-            
+
             // 通过MQ发送表单提交消息到Aurora层
             String userId = UserContextHolder.getUserId();
             messagePublisher.publishFormSubmit(userId, planId, formData);
-            
+
             log.info("[SSE Controller] 表单提交消息已发送到MQ");
-            
+
             Map<String, Object> response = new HashMap<>();
             response.put("status", "success");
             response.put("message", "表单提交成功");
             response.put("planId", planId);
-            return ResponseEntity.ok(response);
-            
+            return Result.success(response);
+
         } catch (Exception e) {
             log.error("[SSE Controller] 表单提交失败 planId={}", planId, e);
-            Map<String, Object> errorResponse = new HashMap<>();
-            errorResponse.put("status", "error");
-            errorResponse.put("message", "表单提交失败: " + e.getMessage());
-            errorResponse.put("planId", planId);
-            return ResponseEntity.status(500).body(errorResponse);
+            return Result.failure("500","表单提交失败: "+planId+"错误信息："+e.getMessage());
         }
     }
 

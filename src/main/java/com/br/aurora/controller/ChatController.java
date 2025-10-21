@@ -55,7 +55,8 @@ public class ChatController {
             sseService.broadcast(userId, ResponseMessage.text(sseService.generateId(), "user", message));
             
             // 处理聊天逻辑
-            return chatService.processChat(userId, message);
+//            return chatService.processChat(userId, message);
+            return null;
             
         } catch (Exception e) {
             log.error("[ChatController.handleChat] 处理聊天请求失败, 用户: {}", userId, e);
