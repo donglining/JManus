@@ -3,6 +3,7 @@ package com.br.aurora.listeners;
 import com.br.aurora.context.UserContext;
 import com.br.aurora.context.UserContextHolder;
 import com.br.aurora.service.UserInfoService;
+import org.apache.rocketmq.spring.annotation.ConsumeMode;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,8 +25,13 @@ import com.br.common.mq.RocketMQConsumerReadyManager;
  */
 @Slf4j
 @Component
-@RocketMQMessageListener(topic = EventPublisher.TOPIC,
-        consumerGroup = "aurora-proxy-reqm-consumer-group", selectorExpression = "request-message")
+@RocketMQMessageListener(
+        topic = EventPublisher.TOPIC,
+        consumerGroup = "aurora-proxy-reqm-consumer-group", 
+        selectorExpression = "request-message",
+        consumeMode = ConsumeMode.CONCURRENTLY,  // ✅ 并发消费模式
+        consumeThreadMax = 20  // ✅ 最大20个线程并发消费
+)
 public class RequestMessageEventListener implements RocketMQListener<String> {
 
     @Autowired

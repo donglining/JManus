@@ -8,6 +8,7 @@ import com.br.proxy.sse.service.SseService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.br.common.mq.RocketMQConsumerReadyManager;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.rocketmq.spring.annotation.ConsumeMode;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,7 +23,9 @@ import org.springframework.stereotype.Component;
 @RocketMQMessageListener(
     topic = EventPublisher.TOPIC,
     consumerGroup = "aurora-proxy-response-consumer-group",
-    selectorExpression = "response-message"
+    selectorExpression = "response-message",
+    consumeMode = ConsumeMode.CONCURRENTLY,  // ✅ 并发消费
+    consumeThreadMax = 20
 )
 public class ResponseMessageListener implements RocketMQListener<String> {
 

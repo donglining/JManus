@@ -167,24 +167,27 @@ public class CybertronService {
         // 1. 检查是否包含知识来源标记
         boolean hasSourceMarker = answer.contains("知识来源") || 
                                  answer.contains("知识库目录") ||
-                                 answer.contains("目录序号");
-        
+                                 answer.contains("目录序号")||
+                answer.contains("《")||
+                answer.contains("来源于");
+
         if (hasSourceMarker) {
             log.info("✅ 包含知识来源标记，进一步判断是否回答了问题");
-        }
-        
-        // 2. 使用大模型判断是否真正回答了用户的问题
-        boolean answeredQuestion = isQuestionAnswered(userQuestion, answer);
-        
-        if (hasSourceMarker && answeredQuestion) {
-            log.info("✅ 包含知识来源且回答了用户问题，判定为有效答案");
             return true;
         }
         
-        if (!hasSourceMarker && answeredQuestion) {
-            log.info("⚠️ 未包含知识来源标记，但回答了用户问题，判定为有效答案");
-            return true;
-        }
+//        // 2. 使用大模型判断是否真正回答了用户的问题
+//        boolean answeredQuestion = isQuestionAnswered(userQuestion, answer);
+//
+//        if (hasSourceMarker && answeredQuestion) {
+//            log.info("✅ 包含知识来源且回答了用户问题，判定为有效答案");
+//            return true;
+//        }
+//
+//        if (!hasSourceMarker && answeredQuestion) {
+//            log.info("⚠️ 未包含知识来源标记，但回答了用户问题，判定为有效答案");
+//            return true;
+//        }
         
         log.info("❌ 未回答用户问题或无知识来源，判定为无效答案");
         return false;

@@ -14,9 +14,6 @@ rocketmq:
   name-server: 192.168.161.109:9876;192.168.161.110:9876  # NameServer 地址
   producer:
     group: aurora-proxy-producer-group   # 生产者组名
-  consumer:
-    group: aurora-proxy-consumer-group   # 消费者组名
-    # 添加其他消费者配置，如果需要的话
 
 proxy:
   enabled: true
@@ -32,8 +29,8 @@ cybertron:
   websocket:
     url: wss://www.cybotstar.cn/openapi/v1/ws/dialog/
   robot:
-    key: xgaSk%2Fn8e2%2B1fpzxEkYX193a%2Bt4%3D
-    token: MTc0ODU5NTE4NDQzNwo2M1QwbWJNeDBndUhYaWl4S21ndzdTazUzZm89
+    key: 13TDs9jmvR793QpUJuBCQ%2BBqpng%3D
+    token: MTc2MTAzMzc2MjkyOApMTWh6ampLZnFYMW9vRGNjTEcrQVdVOUM4Yjg9
   segment:
     code: 123456787
   timeout: 30  # 查询超时时间（秒）

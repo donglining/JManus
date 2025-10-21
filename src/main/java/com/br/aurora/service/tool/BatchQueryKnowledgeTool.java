@@ -2,17 +2,21 @@ package com.br.aurora.service.tool;
 
 import com.alibaba.cloud.ai.manus.tool.code.ToolExecuteResult;
 import com.br.aurora.service.CybertronService;
+import com.br.common.vo.ResponseMessage;
+import com.br.proxy.sse.service.SseService;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 /**
  * 批量查询知识库工具
  * 🚀 性能优化：支持一次查询多个问题，并行执行，大幅提升速度
+ * 🚀 用户体验优化：实时推送查询进度
  * 
  * 使用场景：当用户提出多个问题时，一次性查询所有问题，而不是逐个查询
  * 例如："公司的简介是怎么样的？年假怎么计算？报销流程是什么？"
@@ -23,11 +27,13 @@ public class BatchQueryKnowledgeTool extends ReasoningTool<BatchQueryKnowledgeTo
     private final CybertronService cybertronService;
     private final String userId;
     private final Executor executor; // 专用线程池
+    private final SseService sseService;
     
-    public BatchQueryKnowledgeTool(CybertronService cybertronService, String userId, Executor executor) {
+    public BatchQueryKnowledgeTool(CybertronService cybertronService, String userId, Executor executor, SseService sseService) {
         this.cybertronService = cybertronService;
         this.userId = userId;
         this.executor = executor;
+        this.sseService = sseService;
     }
     
     @Data
@@ -85,6 +91,8 @@ public class BatchQueryKnowledgeTool extends ReasoningTool<BatchQueryKnowledgeTo
     
     @Override
     public ToolExecuteResult run(Input input) {
+        String statusMessageId = sseService.generateId();
+        
         try {
             List<String> questions = input.getQuestions();
             if (questions == null || questions.isEmpty()) {
@@ -92,12 +100,28 @@ public class BatchQueryKnowledgeTool extends ReasoningTool<BatchQueryKnowledgeTo
             }
             
             log.info("🚀 [BatchQueryKnowledgeTool] 开始并行查询 {} 个问题", questions.size());
+            
+            // 🚀 推送查询开始状态
+            sseService.broadcast(userId, 
+                ResponseMessage.text(statusMessageId, "assistant", 
+                    String.format("\n\n🔍 正在并行查询 %d 个问题...\n", questions.size())));
+            
             long startTime = System.currentTimeMillis();
+            AtomicInteger completedCount = new AtomicInteger(0);
             
             // 🔥 关键优化：并行查询所有问题
             List<CompletableFuture<QueryResult>> futures = questions.stream()
-                .map(question -> CompletableFuture.supplyAsync(() -> 
-                    querySingleQuestion(question), executor))
+                .map(question -> CompletableFuture.supplyAsync(() -> {
+                    QueryResult result = querySingleQuestion(question);
+                    
+                    // 每完成一个问题，推送进度更新
+                    int completed = completedCount.incrementAndGet();
+                    sseService.broadcast(userId, 
+                        ResponseMessage.text(statusMessageId, "assistant", 
+                            String.format("⏳ 进度: %d/%d\n", completed, questions.size())));
+                    
+                    return result;
+                }, executor))
                 .collect(Collectors.toList());
             
             // 等待所有查询完成
@@ -112,6 +136,12 @@ public class BatchQueryKnowledgeTool extends ReasoningTool<BatchQueryKnowledgeTo
             long successCount = results.stream().filter(r -> r.success).count();
             log.info("✅ [BatchQueryKnowledgeTool] 并行查询完成，耗时: {}ms，成功: {}/{}", 
                 elapsed, successCount, questions.size());
+            
+            // 🚀 推送查询完成状态
+            sseService.broadcast(userId, 
+                ResponseMessage.text(statusMessageId, "assistant", 
+                    String.format("✅ 批量查询完成！耗时 %.1f 秒，成功 %d/%d\n\n", 
+                        elapsed / 1000.0, successCount, questions.size())));
             
             // 构建格式化的结果
             StringBuilder response = new StringBuilder();

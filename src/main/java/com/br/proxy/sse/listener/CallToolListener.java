@@ -9,6 +9,7 @@ import com.br.proxy.sse.vo.ResponseData;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.br.common.mq.RocketMQConsumerReadyManager;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.rocketmq.spring.annotation.ConsumeMode;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,7 +24,9 @@ import org.springframework.stereotype.Component;
 @RocketMQMessageListener(
     topic = EventPublisher.TOPIC,
     consumerGroup = "aurora-proxy-calltool-consumer-group",
-    selectorExpression = "call-tool"
+    selectorExpression = "call-tool",
+    consumeMode = ConsumeMode.CONCURRENTLY,  // ✅ 并发消费
+    consumeThreadMax = 20
 )
 public class CallToolListener implements RocketMQListener<String> {
 
@@ -39,43 +42,43 @@ public class CallToolListener implements RocketMQListener<String> {
 
     @Override
     public void onMessage(String message) {
-        log.info("🔥🔥🔥 [CallToolListener.onMessage] ===== MESSAGE RECEIVED ===== 🔥🔥🔥");
-        log.info("   📦 Raw message length: {}", message != null ? message.length() : "null");
-        log.info("   📦 Message preview: {}", message != null && message.length() > 100 ? message.substring(0, 100) + "..." : message);
+        log.info(" [CallToolListener.onMessage] ===== MESSAGE RECEIVED ===== 🔥🔥🔥");
+        log.info("   Raw message length: {}", message != null ? message.length() : "null");
+        log.info("   Message preview: {}", message != null && message.length() > 100 ? message.substring(0, 100) + "..." : message);
         
         try {
             // 第一次收到消息时标记所有消费者为已就绪（双重保险）
             if (!RocketMQConsumerReadyManager.isAllConsumersReady()) {
                 RocketMQConsumerReadyManager.markAsReady();
-                log.info("✅ [CallToolListener] All RocketMQ consumers ready (triggered by first message)");
+                log.info("[CallToolListener] All RocketMQ consumers ready (triggered by first message)");
             }
             
-            log.info("📨 [CallToolListener.onMessage] 收到工具调用消息，准备推送到SSE");
+            log.info("[CallToolListener.onMessage] 收到工具调用消息，准备推送到SSE");
             
             // 解析消息
-            log.info("   🔧 Step 1: Parsing JSON message...");
+            log.info("  Step 1: Parsing JSON message...");
             EventWrapper<ResponseCallTool> eventWrapper = JsonUtil.fromJsonString(
                 message, 
                 new TypeReference<EventWrapper<ResponseCallTool>>() {}
             );
             
-            log.info("   ✅ Step 1 complete: JSON parsed successfully");
+            log.info("   Step 1 complete: JSON parsed successfully");
             
             String userId = eventWrapper.getUserId();
             ResponseCallTool callTool = eventWrapper.getData();
             
-            log.info("   📌 UserId: {}", userId);
-            log.info("   📌 ToolId: {}", callTool != null ? callTool.getToolId() : "null");
+            log.info("   UserId: {}", userId);
+            log.info("   ToolId: {}", callTool != null ? callTool.getToolId() : "null");
             
             // 通过SSE推送给前端
-            log.info("   🔧 Step 2: Broadcasting to SSE...");
+            log.info("   Step 2: Broadcasting to SSE...");
             sseService.broadcast(userId, ResponseData.callTool(callTool));
             
-            log.info("✅✅✅ [CallToolListener.onMessage] 工具调用消息已通过SSE推送成功！userId={}, toolId={}", 
+            log.info("[CallToolListener.onMessage] 工具调用消息已通过SSE推送成功！userId={}, toolId={}",
                 userId, callTool.getToolId());
             
         } catch (Exception e) {
-            log.error("❌❌❌ [CallToolListener.onMessage] 处理工具调用消息时出错: {}", message, e);
+            log.error(" [CallToolListener.onMessage] 处理工具调用消息时出错: {}", message, e);
         }
     }
 }

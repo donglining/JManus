@@ -2,23 +2,27 @@ package com.br.aurora.service.tool;
 
 import com.alibaba.cloud.ai.manus.tool.code.ToolExecuteResult;
 import com.br.aurora.service.CybertronService;
+import com.br.common.vo.ResponseMessage;
+import com.br.proxy.sse.service.SseService;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
 /**
  * 查询知识库工具
  * 用于查询企业知识库中的规则、制度、流程等信息
- * 复现QueryIntentHandler的逻辑，但不通过SSE发送，直接返回数据供ReasoningAgent使用
+ * 🚀 优化：添加查询状态实时推送，提升用户体验
  */
 @Slf4j
 public class QueryKnowledgeBaseTool extends ReasoningTool<QueryKnowledgeBaseTool.Input> {
     
     private final CybertronService cybertronService;
     private final String userId;
+    private final SseService sseService;
     
-    public QueryKnowledgeBaseTool(CybertronService cybertronService, String userId) {
+    public QueryKnowledgeBaseTool(CybertronService cybertronService, String userId, SseService sseService) {
         this.cybertronService = cybertronService;
         this.userId = userId;
+        this.sseService = sseService;
     }
     
     @Data
@@ -67,24 +71,45 @@ public class QueryKnowledgeBaseTool extends ReasoningTool<QueryKnowledgeBaseTool
     
     @Override
     public ToolExecuteResult run(Input input) {
+        String statusMessageId = sseService.generateId();
+        
         try {
-            log.info("[QueryKnowledgeBaseTool] 查询知识库（不通过SSE），question={}", input.getQuestion());
+            log.info("[QueryKnowledgeBaseTool] 查询知识库，question={}", input.getQuestion());
             
-            // 复现QueryIntentHandler的逻辑：直接查询知识库
+            // 🚀 推送查询开始状态
+            sseService.broadcast(userId, 
+                ResponseMessage.text(statusMessageId, "assistant", "\n\n🔍 正在查询知识库...\n"));
+            
+            // 查询知识库
             String knowledgeAnswer = cybertronService.query(input.getQuestion(), userId);
             
             // 判断是否是有效答案
             if (knowledgeAnswer != null && !knowledgeAnswer.trim().isEmpty() 
                 && cybertronService.isValidKnowledgeAnswer(input.getQuestion(), knowledgeAnswer)) {
-                log.info("[QueryKnowledgeBaseTool] 知识库检索到有效答案，返回数据不通过SSE");
+                log.info("[QueryKnowledgeBaseTool] 知识库检索到有效答案");
+                
+                // 🚀 推送查询完成状态
+                sseService.broadcast(userId, 
+                    ResponseMessage.text(statusMessageId, "assistant", "✅ 知识库查询完成\n\n"));
+                
                 return new ToolExecuteResult(knowledgeAnswer);
             }
             
             log.warn("[QueryKnowledgeBaseTool] 知识库未找到有效答案");
+            
+            // 🚀 推送未找到结果状态
+            sseService.broadcast(userId, 
+                ResponseMessage.text(statusMessageId, "assistant", "⚠️ 知识库中未找到相关信息\n\n"));
+            
             return new ToolExecuteResult("知识库中未找到相关信息");
             
         } catch (Exception e) {
             log.error("[QueryKnowledgeBaseTool] 查询知识库失败", e);
+            
+            // 🚀 推送错误状态
+            sseService.broadcast(userId, 
+                ResponseMessage.text(statusMessageId, "assistant", "❌ 知识库查询失败\n\n"));
+            
             return new ToolExecuteResult("查询知识库失败: " + e.getMessage());
         }
     }

@@ -22,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
 
 import java.util.*;
 import java.util.concurrent.Executor;
@@ -112,11 +113,15 @@ public class ReasoningService {
             // 获取 ChatClient
             ChatClient chatClient = llmService.getDiaChatClient();
             
-            // 使用 Spring AI 的自动工具调用机制 + 会话记忆
-            log.info("[ReasoningService] 调用 AI 进行推理（支持自动工具调用和会话记忆）");
- 
+            // 🚀 使用流式调用 + 实时推送
+            log.info("[ReasoningService] 开始流式推理（支持自动工具调用和会话记忆）");
             
-            String finalAnswer = chatClient.prompt()
+            // 生成消息ID（前端通过相同ID追加内容）
+            String messageId = sseService.generateId();
+            StringBuilder fullAnswer = new StringBuilder();
+            
+            // 流式调用 AI
+            Flux<String> contentStream = chatClient.prompt()
                     .system(systemPrompt)
                     .user(userQuery)
                     .options(chatOptions)
@@ -126,20 +131,43 @@ public class ReasoningService {
                         .builder(chatMemoryService.getChatMemory(), userQuery, CustomMessageChatMemoryAdvisor.AdvisorType.BEFORE)
                         .conversationId(conversationId)
                         .build())
-                    .call()
+                    .stream()  // ✅ 使用流式调用
                     .content();
+            
+            // ✅ 订阅流式响应，实时推送每个 token（修复版）
+            contentStream
+                    .doOnNext(chunk -> {
+                        if (chunk != null && !chunk.isEmpty()) {
+                            // 累积完整答案
+                            fullAnswer.append(chunk);
+                            
+                            // 实时推送到前端（delta 格式，前端会自动追加）
+                            log.info("📤 [ReasoningService] 推送流式 delta: {}", chunk.substring(0, Math.min(20, chunk.length())));
+                            sseService.broadcast(userId, 
+                                ResponseMessage.text(messageId, "assistant", chunk));
+                        }
+                    })
+                    .doOnError(error -> {
+                        log.error("❌ [ReasoningService] 流式推理出错", error);
+                    })
+                    .doOnComplete(() -> {
+                        log.info("✅ [ReasoningService] 流式推理完成，总长度: {}", fullAnswer.length());
+                    })
+                    .collectList()  // ✅ 收集所有元素（这样才会触发 doOnNext）
+                    .block(); // 阻塞等待完成
+            
+            String finalAnswer = fullAnswer.toString();
             
             log.info("[ReasoningService] AI 推理完成，开始检查回答内容");
             
             if (finalAnswer == null || finalAnswer.trim().isEmpty()) {
                 finalAnswer = "抱歉，我无法处理您的问题。请换个方式描述或联系相关部门。";
+                // 如果没有答案，推送兜底消息
+                sseService.broadcast(userId, 
+                    ResponseMessage.text(messageId, "assistant", finalAnswer));
             }
             
             log.info("[ReasoningService] 推理完成，答案长度: {}", finalAnswer.length());
-            
-            // 通过 SSE 广播答案
-            sseService.broadcast(userId, 
-                ResponseMessage.text(sseService.generateId(), "assistant", finalAnswer));
             
             return finalAnswer;
             
@@ -163,12 +191,12 @@ public class ReasoningService {
             tools.add(getUserInfoCallback);
             
             // 2. 单个知识库查询工具（保留，用于单问题场景）
-            QueryKnowledgeBaseTool queryKnowledgeTool = new QueryKnowledgeBaseTool(cybertronService, userId);
+            QueryKnowledgeBaseTool queryKnowledgeTool = new QueryKnowledgeBaseTool(cybertronService, userId, sseService);
             ToolCallback queryKnowledgeCallback = createFunctionCallback(queryKnowledgeTool);
             tools.add(queryKnowledgeCallback);
             
             // 🚀 3. 批量知识库查询工具（新增，用于多问题并行查询）
-            BatchQueryKnowledgeTool batchQueryTool = new BatchQueryKnowledgeTool(cybertronService, userId, aiCallExecutor);
+            BatchQueryKnowledgeTool batchQueryTool = new BatchQueryKnowledgeTool(cybertronService, userId, aiCallExecutor, sseService);
             ToolCallback batchQueryCallback = createFunctionCallback(batchQueryTool);
             tools.add(batchQueryCallback);
             
