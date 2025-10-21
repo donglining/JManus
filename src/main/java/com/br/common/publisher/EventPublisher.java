@@ -64,6 +64,21 @@ public class EventPublisher {
     }
 
     /**
+     * 发送表单提交消息
+     * @param userId 用户ID
+     * @param planId 计划ID
+     * @param formData 表单数据
+     */
+    public void publishFormSubmit(String userId, String planId, java.util.Map<String, String> formData) {
+        log.info("发送表单提交消息: planId={}, userId={}", planId, userId);
+        waitForConsumerReady();
+        
+        com.br.common.vo.FormSubmitRequest formSubmitRequest = 
+            new com.br.common.vo.FormSubmitRequest(planId, formData);
+        sendMessage("form-submit", JsonUtil.toJsonString(new EventWrapper<>(userId, formSubmitRequest)));
+    }
+
+    /**
      * 等待 RocketMQ 消费者就绪
      * 检查所有消费者的就绪状态
      */

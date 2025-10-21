@@ -1,7 +1,5 @@
 package com.br.aurora.listeners;
 
-import com.br.aurora.context.UserContext;
-import com.br.aurora.context.UserContextHolder;
 import com.br.aurora.service.UserInfoService;
 import org.apache.rocketmq.spring.annotation.ConsumeMode;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
@@ -73,10 +71,7 @@ public class RequestMessageEventListener implements RocketMQListener<String> {
         try {
             log.info("[RequestMessageEventListener.processMessageAsync] 开始异步处理, 用户: {}, 消息: {}", userId, userMessage);
             // 设置用户上下文
-            UserContext userContext = userInfoService.getUserInfo(userId);
-            UserContextHolder.setContext(userContext);
             chatService.processChat(userId, userMessage);
-            log.info("[RequestMessageEventListener.processMessageAsync] 处理完成, 用户: {}", userId);
         } catch (Exception e) {
             log.error("[RequestMessageEventListener.processMessageAsync] 处理失败, 用户: {}, 消息: {}", userId, userMessage, e);
         }

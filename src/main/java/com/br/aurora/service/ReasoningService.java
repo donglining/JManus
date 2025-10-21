@@ -85,7 +85,7 @@ public class ReasoningService {
             // 获取用户上下文
             UserContext userContext = UserContextHolder.getContext();
             if (userContext == null) {
-                userContext = userInfoService.getUserInfo(userId);
+                throw new RuntimeException("用户未登录");
             }
             
             // 创建推理工具
@@ -103,7 +103,7 @@ public class ReasoningService {
             // 获取会话ID（用于记忆）
             String conversationId = chatMemoryService.getConversationId(userId);
             
-            // 🚀 性能优化：配置模型参数，强制启用工具调用
+            //性能优化：配置模型参数，强制启用工具调用
             OpenAiChatOptions chatOptions = OpenAiChatOptions.builder()
                     .temperature(0.3)  // 降低temperature，提高工具调用准确性
                     .maxTokens(500)   // 限制生成长度，提高响应速度
@@ -113,7 +113,7 @@ public class ReasoningService {
             // 获取 ChatClient
             ChatClient chatClient = llmService.getDiaChatClient();
             
-            // 🚀 使用流式调用 + 实时推送
+            //使用流式调用 + 实时推送
             log.info("[ReasoningService] 开始流式推理（支持自动工具调用和会话记忆）");
             
             // 生成消息ID（前端通过相同ID追加内容）
