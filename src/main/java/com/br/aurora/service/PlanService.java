@@ -388,6 +388,47 @@ public class PlanService {
             }
             parametersForReplacement.put("planId", rootPlanId);
             
+            // 🔑 关键：注入当前用户信息到Plan参数中（解决多线程高并发用户隔离问题）
+            try {
+                com.br.aurora.context.UserContext userContext = com.br.aurora.context.UserContextHolder.getContext();
+                if (userContext != null) {
+                    // 将用户信息作为参数注入，Plan模板可以使用 <<userId>>, <<userName>> 等占位符
+                    parametersForReplacement.put("userId", userContext.getUserId() != null ? userContext.getUserId() : "");
+                    parametersForReplacement.put("userName", userContext.getUserName() != null ? userContext.getUserName() : "");
+                    parametersForReplacement.put("userEmail", userContext.getUserEmail() != null ? userContext.getUserEmail() : "");
+                    parametersForReplacement.put("userDepartment", userContext.getUserDepartment() != null ? userContext.getUserDepartment() : "");
+                    parametersForReplacement.put("userRole", userContext.getUserRole() != null ? userContext.getUserRole() : "");
+                    parametersForReplacement.put("jobNumber", userContext.getJobNumber() != null ? userContext.getJobNumber() : "");
+                    parametersForReplacement.put("superiorName", userContext.getSuperiorName() != null ? userContext.getSuperiorName() : "");
+                    parametersForReplacement.put("superiorCasId", userContext.getSuperiorCasId() != null ? userContext.getSuperiorCasId() : "");
+                    
+                    log.info("✅ [PlanService] 用户信息已注入Plan参数: userId={}, userName={}", 
+                        userContext.getUserId(), userContext.getUserName());
+                } else {
+                    log.warn("⚠️ [PlanService] UserContext为空，Plan将使用空的用户信息参数");
+                    // 即使为空也注入空字符串，避免参数缺失错误
+                    parametersForReplacement.put("userId", "");
+                    parametersForReplacement.put("userName", "");
+                    parametersForReplacement.put("userEmail", "");
+                    parametersForReplacement.put("userDepartment", "");
+                    parametersForReplacement.put("userRole", "");
+                    parametersForReplacement.put("jobNumber", "");
+                    parametersForReplacement.put("superiorName", "");
+                    parametersForReplacement.put("superiorCasId", "");
+                }
+            } catch (Exception e) {
+                log.error("❌ [PlanService] 获取用户上下文失败，Plan将使用空的用户信息", e);
+                // 容错处理：注入空字符串
+                parametersForReplacement.put("userId", "");
+                parametersForReplacement.put("userName", "");
+                parametersForReplacement.put("userEmail", "");
+                parametersForReplacement.put("userDepartment", "");
+                parametersForReplacement.put("userRole", "");
+                parametersForReplacement.put("jobNumber", "");
+                parametersForReplacement.put("superiorName", "");
+                parametersForReplacement.put("superiorCasId", "");
+            }
+            
             if (!parametersForReplacement.isEmpty()) {
                 try {
                     log.info("Replacing parameter placeholders in plan template with input parameters: {}",
