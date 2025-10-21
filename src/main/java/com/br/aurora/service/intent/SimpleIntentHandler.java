@@ -28,9 +28,9 @@ public class SimpleIntentHandler implements IntentHandler {
     public String handle(Intent intent, String userId) {
         try {
             log.info("[SimpleIntentHandler.handle] 开始生成简单问题的 AI 回答，问题: {}", intent.getContent());
-            
+            String sessionId = sseService.generateId();
             // 使用 ChatService 的简单问题处理方法（会自动通过 SSE 推送）
-            chatService.handleSimpleQuestion(intent.getContent(), userId);
+            chatService.handleSimpleQuestion(intent.getContent(), userId, sessionId);
             
             return "已为您生成回答";
             
