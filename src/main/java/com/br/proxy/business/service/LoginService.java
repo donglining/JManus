@@ -2,6 +2,7 @@ package com.br.proxy.business.service;
 
 import cn.hutool.crypto.SecureUtil;
 import com.alibaba.cloud.ai.manus.config.ConfigService;
+import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.br.aurora.component.redis.RedisClientTemplate;
 import com.br.aurora.context.UserContext;
@@ -15,6 +16,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.springframework.beans.BeanUtils;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
@@ -31,15 +33,50 @@ public class LoginService {
     private ConfigService configService;
     @Resource
     private RedisClientTemplate redisTemplateClient;
-    @Resource
-    private DingTalkService dingTalkService;
 
     public UserContext login(String code, HttpServletResponse response) {
-        String userId = dingTalkService.getUserId(code);
-        EmployeeBean employee = employeeOnJobService.getEmployeeByUsername(userId);
+        String casDingTalkUrl = configService.getConfigValue("cas.dingTalk.url");
+        String url = casDingTalkUrl + "?code=" + code;
+        log.info("调用 CAS 获取用户信息，URL: {}, code: {}", url, code);
+        ResponseEntity<String> responseEntity = restTemplate.postForEntity(url, null, String.class);
+        log.info("CAS 返回状态码: {}", responseEntity.getStatusCode());
+        if (!responseEntity.getStatusCode().is2xxSuccessful()) {
+            log.error("调用 CAS 登录失败，status: {}, body: {}", responseEntity.getStatusCode(), responseEntity.getBody());
+            throw new RuntimeException("调用 CAS 登录失败，status: " + responseEntity.getStatusCode());
+        }
+
+        // 获取响应头中的Cookie值
+        String casCookieValue = null;
+        java.util.List<String> setCookieHeaders = responseEntity.getHeaders().get("Set-Cookie");
+        if (setCookieHeaders != null) {
+            for (String setCookieHeader : setCookieHeaders) {
+                if (setCookieHeader != null && setCookieHeader.startsWith("cas_cookie_key=")) {
+                    String cookieValue = setCookieHeader.split("=", 2)[1].split(";")[0];
+                    if (cookieValue != null && !cookieValue.isEmpty()) {
+                        casCookieValue = cookieValue;
+                        break;
+                    }
+                }
+            }
+        }
+        log.info("CAS 返回的 cas_cookie_key 值: {}", casCookieValue);
+
+        log.info("CAS 返回数据: {}", responseEntity.getBody());
+        JSONObject responseBody = JSONObject.parseObject(responseEntity.getBody());
+        Integer resultCode = responseBody.getInteger("code");
+        if (resultCode != 0) {
+            log.error("调用 CAS 登录失败，resultCode: {}, msg: {}", resultCode, responseBody.getString("msg"));
+            throw new RuntimeException("调用 CAS 登录失败，resultCode: " + resultCode + ", msg: " + responseBody.getString("msg"));
+        }
+        String result = responseBody.getString("result");
+        JSONObject jsonObject = JSONObject.parseObject(result);
+        String username = jsonObject.getString("username");
+        log.info("CAS 返回用户名: {}", username);
+
+        EmployeeBean employee = employeeOnJobService.getEmployeeByUsername(username);
         if (employee == null) {
-            log.error("调用 EHR 查询用户失败，username: {}", userId);
-            throw new RuntimeException("调用 EHR 查询用户失败，username: " + userId);
+            log.error("调用 EHR 查询用户失败，username: {}", username);
+            throw new RuntimeException("调用 EHR 查询用户失败，username: " + username);
         }
         UserContext userContext = new UserContext();
         BeanUtils.copyProperties(employee, userContext);
@@ -47,11 +84,14 @@ public class LoginService {
         userContext.setUserName(employee.getName());
         userContext.setUserEmail(employee.getEmailAddress());
         // userContext.setUserRole(employee.getRole());
-        loginCookieAndCacheUser(userContext, response);
+        userContext.setCasCookie(casCookieValue);
+        String auroraToken = loginCookieAndCacheUser(userContext, response);
+        userContext.setAuroraToken(auroraToken);
+        log.info("登录成功，{}", JSON.toJSONString(userContext));
         return userContext;
     }
 
-    private void loginCookieAndCacheUser(UserContext user, HttpServletResponse response) {
+    private String loginCookieAndCacheUser(UserContext user, HttpServletResponse response) {
         log.info("loginCookieAndCacheUser, user={}", user);
         String originalCookieKey = AuthConst.PROJECT_CODE + user.getUserId() + RandomStringUtils.randomAlphabetic(10);
         log.info("loginCookieAndCacheUser, originalCookieKey={}", originalCookieKey);
@@ -63,6 +103,7 @@ public class LoginService {
         log.info("cache loginUser to redis,key={},timeout={},user={}", key, sessionTimeoutSeconds, user);
         // BrRedisClient redisClient = RedisUtils.getRedisClient();
         redisTemplateClient.setex(key, JSONObject.toJSONString(user), sessionTimeoutSeconds, TimeUnit.SECONDS);
+        return key;
     }
 
     private String cookieDomainName() {

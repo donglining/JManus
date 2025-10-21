@@ -146,7 +146,17 @@ public class UserContext {
      * 是否坐班：0否，1是
      */
     private Integer requiresAttendance;
-    
+
+    /**
+     * Cas Cookie
+     */
+    private String casCookie;
+
+    /**
+     * aurora Token
+     */
+    private String auroraToken;
+
     /**
      * 额外的用户属性（可选）
      */

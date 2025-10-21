@@ -53,7 +53,8 @@ public class UserContextHolder {
 
     public static void initContext(HttpServletRequest req, RedisClientTemplate redisClientTemplate, Integer sessionTimeoutSeconds, String cookieName) {
         // key过期，得不到用户
-        String key = CookieKit.getCookieValue(req, cookieName);
+        // String key = CookieKit.getCookieValue(req, cookieName);
+        String key = req.getHeader("auroraToken");
         log.info("initCurrentUser getCookieValue cookieName={}，key={} ", cookieName, key);
         if (StringUtils.isBlank(key)) {
             key = req.getParameter(cookieName);
