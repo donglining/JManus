@@ -3,7 +3,7 @@ package com.br.aurora.service;
 import com.alibaba.cloud.ai.manus.llm.LlmService;
 import com.alibaba.cloud.ai.manus.prompt.model.enums.PromptEnum;
 import com.alibaba.cloud.ai.manus.prompt.service.PromptService;
-import com.br.config.CybertronConfig;
+import com.br.aurora.config.CybertronConfig;
 import com.br.tool.cybertron.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;

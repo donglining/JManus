@@ -14,7 +14,9 @@ import com.br.common.vo.ResponseMessage;
 import com.br.common.publisher.EventPublisher;
 import com.br.proxy.sse.service.SseService;
 import com.br.proxy.sse.vo.ResponseData;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/v1")
 public class SseController {
@@ -28,7 +30,8 @@ public class SseController {
     @CrossOrigin(origins = "*")
     public SseEmitter handleSse(String sessionId) {
         String userId = "lining.dong";
-        return sseService.getSseEmitter(sessionId,userId);
+        log.info("📡 [SSE Controller] 收到连接请求 sessionId={}, userId={}", sessionId, userId);
+        return sseService.getSseEmitter(sessionId, userId);
     }
 
     @PostMapping("/sendMessage")
@@ -42,6 +45,8 @@ public class SseController {
     @PostMapping("/chat1")
     @CrossOrigin(origins = "*")
     public ResponseEntity<Map<String, Object>> handleChat(@RequestParam String sessionId, @RequestBody String message) {
+        log.info("💬 [SSE Controller] 收到消息 sessionId={}, message={}", 
+                 sessionId, message.length() > 50 ? message.substring(0, 50) + "..." : message);
         messagePublisher.publishRequestMessage("lining.dong", message);
         return ResponseEntity.ok(new HashMap<>());
     }
