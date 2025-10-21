@@ -42,7 +42,7 @@ public class QueryIntentHandler implements IntentHandler {
                 log.info("[QueryIntentHandler.handle] 知识库检索到有效答案，通过AI重新组织回答");
                 
                 // 通过 ChatService 处理知识库答案（会自动通过 SSE 推送）
-                chatService.handleKnowledgeBaseAnswer(intent.getContent(), knowledgeAnswer, userId);
+//                chatService.handleKnowledgeBaseAnswer(intent.getContent(), knowledgeAnswer, userId);
                 
                 return "已从知识库获取到相关信息并为您组织回答";
             }

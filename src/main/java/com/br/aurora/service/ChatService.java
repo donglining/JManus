@@ -122,7 +122,7 @@ public class ChatService {
                 && cybertronService.isValidKnowledgeAnswer(message, knowledgeAnswer)) {
                 
                 log.info("✅ 知识库检索到有效答案，通过AI重新组织回答");
-                return handleKnowledgeBaseAnswer(message, knowledgeAnswer, userId);
+//                return handleKnowledgeBaseAnswer(message, knowledgeAnswer, userId);
             }
             
             log.warn("⚠️ 知识库未找到有效答案");
