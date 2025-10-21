@@ -1,9 +1,16 @@
 package com.br.aurora.service;
 
 import com.br.aurora.context.UserContext;
+import com.br.aurora.context.UserContextHolder;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import jakarta.annotation.PostConstruct;
+
+import java.io.IOException;
+import java.io.PrintWriter;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -16,6 +23,8 @@ import java.util.Map;
 @Slf4j
 @Service
 public class UserInfoService {
+    @Value("${spring.profiles.active}")
+    private String env;
     
     /**
      * Mock 用户数据存储
@@ -85,8 +94,10 @@ public class UserInfoService {
      */
     public UserContext getUserInfo(String userId) {
         try {
-            // 从 Mock 数据中获取用户信息
-            UserContext userContext = mockUserData.get(userId);
+            // // 从 Mock 数据中获取用户信息
+            // UserContext userContext = mockUserData.get(userId);
+            // 从 UserContextHolder 数据中获取用户信息
+            UserContext userContext = UserContextHolder.getContext();
             
             if (userContext != null) {
                 log.debug("✅ 找到用户信息: {}", userContext.getUserName());
@@ -109,6 +120,27 @@ public class UserInfoService {
      */
     public Map<String, UserContext> getAllMockUsers() {
         return new HashMap<>(mockUserData);
+    }
+
+    public boolean isLogin(HttpServletResponse response) throws IOException {
+        UserContext currentUser = UserContextHolder.getContext();
+        if (currentUser != null && StringUtils.isNotEmpty(currentUser.getUserId())) {
+            return true;
+        }
+        // dev，不用登录
+        if ("dev".equals(env)) {
+            UserContextHolder.setContext(mockUserData.get("default-user"));
+            return true;
+        }
+        // 用户未登录，则拦截，前端跳转到指定的页面
+        log.info("currentUser is null,show login tip");
+        // 这里应该判断他是否登陆
+        response.setCharacterEncoding("UTF-8");
+        response.setContentType("text/json;charset=utf-8");
+        PrintWriter pw = response.getWriter();
+        pw.println("{\"code\":403,\"message\":\"登录失效，请重新登录\"}");
+        pw.flush();
+        return false;
     }
 }
 

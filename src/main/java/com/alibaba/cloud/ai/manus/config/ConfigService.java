@@ -24,6 +24,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
+import com.alibaba.fastjson.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,10 +59,10 @@ public class ConfigService implements IConfigService, ApplicationListener<Contex
 
 	@Override
 	public void onApplicationEvent(ContextRefreshedEvent event) {
-//		if (!initialized) {
-//			initialized = true;
-//			init();
-//		}
+		// if (!initialized) {
+		// 	initialized = true;
+		// 	init();
+		// }
 	}
 
 	private void init() {
@@ -175,6 +176,28 @@ public class ConfigService implements IConfigService, ApplicationListener<Contex
 			String value = configOpt.get().getConfigValue();
 			configCache.put(configPath, new ConfigCacheEntry<>(value));
 			return value;
+		}
+		return null;
+	}
+
+	public Integer getConfigValueInt(String configPath) {
+		String configValue = getConfigValue(configPath);
+		return configValue != null ? Integer.parseInt(configValue) : null;
+	}
+
+	public <T> T getConfigValueAsEntity(String configPath, Class<T> clazz) {
+		// Check cache
+		ConfigCacheEntry<String> cacheEntry = configCache.get(configPath);
+		if (cacheEntry != null && !cacheEntry.isExpired()) {
+			return JSONObject.parseObject(cacheEntry.getValue(), clazz);
+		}
+
+		// If cache doesn't exist or is expired, get from database
+		Optional<ConfigEntity> configOpt = configRepository.findByConfigPath(configPath);
+		if (configOpt.isPresent()) {
+			String value = configOpt.get().getConfigValue();
+			configCache.put(configPath, new ConfigCacheEntry<>(value));
+			return JSONObject.parseObject(value, clazz);
 		}
 		return null;
 	}

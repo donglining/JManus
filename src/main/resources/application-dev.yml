@@ -19,7 +19,7 @@ rocketmq:
     group: aurora-proxy-producer-group   # 生产者组名
 
 proxy:
-  enabled: true
+  enabled: false
   host: squid-proxy-pre.brapp.com
   port: 3128
   schema: http
@@ -37,3 +37,12 @@ cybertron:
   segment:
     code: 1234567879
   timeout: 30  # 查询超时时间（秒）
+
+dingtalk:
+  clientId: dingsfhbfp9sidg0njik
+  clientSecret: DJvvkbRb0WNZqitC6BlkeU6El6a_X2_xyYOlkGQazg_GeW9lF4rDh3RCbCLs88DT
+
+ehr:
+  starter:
+    url: https://recruit-pre.100credit.cn
+    token: eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJleHAiOjQxMDI0MTYwMDB9.BUvGSyn3ds3ivc1dAya6-oTZC5PlJtJdZ9cUudRZfBGh3E5WKKtG_M0Qfw_BBm1PKRbUYNX7vZo8OwDzyLS0lQ

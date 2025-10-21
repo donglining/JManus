@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import com.alibaba.cloud.ai.manus.coordinator.service.Result;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,6 +43,11 @@ public class ConfigController {
 
 	@Autowired
 	private DynamicModelRepository dynamicModelRepository;
+
+	@GetMapping("/{configPath}")
+	public Result<String> getConfigsByPath(@PathVariable("configPath") String groupName) {
+		return Result.success(configService.getConfigValue(groupName));
+	}
 
 	@GetMapping("/group/{groupName}")
 	public ResponseEntity<List<ConfigEntity>> getConfigsByGroup(@PathVariable("groupName") String groupName) {
