@@ -15,6 +15,8 @@ import com.alibaba.cloud.ai.manus.runtime.service.PlanIdDispatcher;
 import com.alibaba.cloud.ai.manus.runtime.service.PlanningCoordinator;
 import com.alibaba.cloud.ai.manus.workspace.conversation.entity.vo.Memory;
 import com.alibaba.cloud.ai.manus.workspace.conversation.service.MemoryService;
+import com.br.aurora.context.UserContext;
+import com.br.aurora.context.UserContextHolder;
 import com.br.common.vo.ResponseMessage;
 import com.br.proxy.sse.service.SseService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -390,7 +392,7 @@ public class PlanService {
             
             // 🔑 关键：注入当前用户信息到Plan参数中（解决多线程高并发用户隔离问题）
             try {
-                com.br.aurora.context.UserContext userContext = com.br.aurora.context.UserContextHolder.getContext();
+                UserContext userContext = UserContextHolder.getContext();
                 if (userContext != null) {
                     // 将用户信息作为参数注入，Plan模板可以使用 <<userId>>, <<userName>> 等占位符
                     parametersForReplacement.put("userId", userContext.getUserId() != null ? userContext.getUserId() : "");
