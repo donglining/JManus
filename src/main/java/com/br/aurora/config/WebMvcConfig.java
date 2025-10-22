@@ -22,7 +22,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
     // 登录相关排除路径
     private static final String[] LOGIN_EXCLUDE_URL_ARRAY = new String[] { "/api/v1/user/login", // 用户登录接口
             "/api/v1/sse", // SSE连接接口
-//			"/api/v1/sendMessage", // 发送消息接口（如需要）
+//			"/api/v1/chat1", // 发送消息接口（如需要）
             "/static/**", // 静态资源
             "/error" // 错误页面
     };

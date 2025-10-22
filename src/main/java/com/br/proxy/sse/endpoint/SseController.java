@@ -4,8 +4,10 @@ import java.util.HashMap;
 import java.util.Map;
 
 import com.alibaba.cloud.ai.manus.coordinator.service.Result;
+import com.br.aurora.component.redis.RedisClientTemplate;
+import com.br.aurora.context.UserContext;
 import com.br.aurora.context.UserContextHolder;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.annotation.Resource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -23,15 +25,22 @@ import lombok.extern.slf4j.Slf4j;
 @RequestMapping("/api/v1")
 public class SseController {
 
-    @Autowired
+    @Resource
     private SseService sseService;
-    @Autowired
+    @Resource
     private EventPublisher messagePublisher;
+
+    @Resource
+    private RedisClientTemplate redisClientTemplate;
 
     @GetMapping("/sse")
     @CrossOrigin(origins = "*")
-    public SseEmitter handleSse(String sessionId) {
-        String userId= UserContextHolder.getUserId();
+    public SseEmitter handleSse(@RequestParam  String sessionId,@RequestParam String token) {
+        UserContext userContext = UserContextHolder.cacheUserInfo(redisClientTemplate ,token);
+        String userId="lining.dong";
+        if (userContext != null) {
+            userId=userContext.getUserId();
+        }
         log.info("📡 [SSE Controller] 收到连接请求 sessionId={}, userId={}", sessionId, userId);
         return sseService.getSseEmitter(sessionId, userId);
     }

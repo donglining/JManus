@@ -2,8 +2,7 @@ package com.br.proxy.business.service;
 
 import cn.hutool.crypto.SecureUtil;
 import com.alibaba.cloud.ai.manus.config.ConfigService;
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONObject;
+import com.alibaba.fastjson.JSONObject;
 import com.br.aurora.component.redis.RedisClientTemplate;
 import com.br.aurora.context.UserContext;
 import com.br.common.consts.AuthConst;
@@ -87,7 +86,7 @@ public class LoginService {
         userContext.setCasCookie(casCookieValue);
         String auroraToken = loginCookieAndCacheUser(userContext, response);
         userContext.setAuroraToken(auroraToken);
-        log.info("登录成功，{}", JSON.toJSONString(userContext));
+        log.info("登录成功，{}", JSONObject.toJSONString(userContext));
         return userContext;
     }
 
