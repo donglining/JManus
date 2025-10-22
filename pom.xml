@@ -438,9 +438,76 @@
 
     </dependencies>
 
+    <!-- Maven Profiles for different environments -->
+    <profiles>
+        <!-- Development Environment -->
+        <profile>
+            <id>dev</id>
+            <activation>
+                <activeByDefault>true</activeByDefault>
+            </activation>
+            <properties>
+                <profiles.active>dev</profiles.active>
+                <env>dev</env>
+            </properties>
+        </profile>
+
+        <!-- Pre-production Environment -->
+        <profile>
+            <id>pre</id>
+            <properties>
+                <profiles.active>pre</profiles.active>
+                <env>pre</env>
+            </properties>
+        </profile>
+
+        <!-- Production Environment -->
+        <profile>
+            <id>prod</id>
+            <properties>
+                <profiles.active>prod</profiles.active>
+                <env>prod</env>
+            </properties>
+        </profile>
+    </profiles>
 
     <build>
-        <finalName>aurora-core</finalName>
+        <finalName>aurora-core-${env}</finalName>
+        
+        <!-- Resource filtering configuration -->
+        <resources>
+            <!-- Include all resources except environment-specific configs -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <excludes>
+                    <!-- Exclude all environment-specific application configs -->
+                    <exclude>application-*.yml</exclude>
+                    <!-- Exclude environment subdirectories -->
+                    <exclude>dev/**</exclude>
+                    <exclude>pre/**</exclude>
+                    <exclude>prod/**</exclude>
+                </excludes>
+            </resource>
+            <!-- Include main application.yml and common configs from root -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <includes>
+                    <include>application.yml</include>
+                    <include>application-database-tool.yml</include>
+                </includes>
+            </resource>
+            <!-- Include environment-specific config from subdirectory -->
+            <resource>
+                <directory>src/main/resources/${env}</directory>
+                <filtering>false</filtering>
+                <includes>
+                    <include>application-${env}.yml</include>
+                </includes>
+            </resource>
+        </resources>
+        
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -512,11 +579,10 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <version>${spring-boot.version}</version>
                 <configuration>
-                    <fork>true</fork>
                     <addResources>false</addResources>
                     <executable>false</executable>
                     <layout>ZIP</layout>
-                    <mainClass>com.alibaba.cloud.ai.manus.OpenManusSpringBootApplication</mainClass>
+                    <mainClass>com.OpenManusSpringBootApplication</mainClass>
                 </configuration>
                 <executions>
                     <execution>
