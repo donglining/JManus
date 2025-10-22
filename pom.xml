@@ -472,7 +472,7 @@
     </profiles>
 
     <build>
-        <finalName>aurora-core-${env}</finalName>
+        <finalName>aurora-core</finalName>
         
         <!-- Resource filtering configuration -->
         <resources>
