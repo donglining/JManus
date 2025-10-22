@@ -4,7 +4,7 @@ spring:
   config:
     import: classpath:application-database-tool.yml
   application:
-    name: aurora
+    name: aurora-core
   profiles:
     active: ${CONF_ENV:dev}
   main:

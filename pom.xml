@@ -5,8 +5,8 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.jmanus</groupId>
-    <name>JManus - AI Agent Management System</name>
-    <artifactId>jmanus</artifactId>
+    <name>aurora-core</name>
+    <artifactId>aurora-core</artifactId>
     <version>4.0.4</version>
     <packaging>jar</packaging>
 
