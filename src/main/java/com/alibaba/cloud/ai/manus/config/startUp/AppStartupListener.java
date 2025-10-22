@@ -45,7 +45,9 @@ public class AppStartupListener implements ApplicationListener<ApplicationReadyE
 	@Override
 	public void onApplicationEvent(ApplicationReadyEvent event) {
 		// Only execute when configuration allows auto-opening browser
-		if (!manusProperties.getOpenBrowserAuto()) {
+		Boolean openBrowserAuto = manusProperties.getOpenBrowserAuto();
+		// Default to true if not configured
+		if (Boolean.FALSE.equals(openBrowserAuto)) {
 			logger.info("Auto-open browser feature is disabled");
 			return;
 		}
