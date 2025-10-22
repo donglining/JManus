@@ -126,4 +126,37 @@ public class SseService {
     public void broadcast(String userId,ResponseMessage message) {
         broadcast(userId,ResponseData.message(message));
     }
+
+    /**
+     * 向指定 sessionId 推送消息（不广播）
+     * @param sessionId 会话ID
+     * @param data 响应数据
+     * @param <T> 数据类型
+     */
+    public <T> void sendToSession(String sessionId, ResponseData<T> data) {
+        SseEmitter emitter = emitters.get(sessionId);
+        if (emitter == null) {
+            System.out.println("sendToSession: emitter not found for sessionId: " + sessionId);
+            return;
+        }
+        try {
+            emitter.send(SseEmitter.event()
+                    .id(UUID.randomUUID().toString())
+                    .name("chat")
+                    .data(data));
+            System.out.println("✅ 消息已推送到 sessionId: " + sessionId);
+        } catch (Throwable e) {
+            System.out.println("sendToSession error for sessionId: " + sessionId + ", error: " + e.getMessage());
+            emitters.remove(sessionId);
+        }
+    }
+
+    /**
+     * 向指定 sessionId 推送消息（不广播）
+     * @param sessionId 会话ID
+     * @param message 响应消息
+     */
+    public void sendToSession(String sessionId, ResponseMessage message) {
+        sendToSession(sessionId, ResponseData.message(message));
+    }
 }

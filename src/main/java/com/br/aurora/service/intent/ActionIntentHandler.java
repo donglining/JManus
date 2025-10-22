@@ -26,18 +26,29 @@ public class ActionIntentHandler implements IntentHandler {
     
     @Override
     public String handle(Intent intent, String userId) {
+        return handle(intent, userId, null); // 调用新方法，sessionId 为 null（向后兼容）
+    }
+    
+    /**
+     * 处理 ACTION 意图（支持多会话隔离）
+     * @param intent 意图对象
+     * @param userId 用户ID
+     * @param sessionId 会话ID（可选）
+     * @return 处理结果
+     */
+    public String handle(Intent intent, String userId, String sessionId) {
         try {
-            log.info("[ActionIntentHandler.handle] 开始智能匹配计划模板，操作: {}", intent.getContent());
+            log.info("[ActionIntentHandler.handle] 开始智能匹配计划模板，操作: {}, sessionId: {}", intent.getContent(), sessionId);
             
             String planTemplateId = planService.matchPlanTemplate(intent.getContent());
             
             // 找到模板 - 执行模板
             if (planTemplateId != null && !planTemplateId.trim().isEmpty()) {
-                log.info("[ActionIntentHandler.handle] 匹配到计划模板，执行: {}", planTemplateId);
+                log.info("[ActionIntentHandler.handle] 匹配到计划模板，执行: {}, sessionId: {}", planTemplateId, sessionId);
                 
-                // 执行计划（异步执行，结果通过 SSE 推送）
+                // ✅ 执行计划（异步执行，结果通过 SSE 推送，支持多会话隔离）
                 // 如果需要表单输入，会弹出表单（通过 SSE 的 callTool 消息）
-                planService.executePlan(planTemplateId, intent.getContent(), userId);
+                planService.executePlan(planTemplateId, intent.getContent(), userId, sessionId);
                 
                 return "已启动操作任务，请根据提示完成操作";
             }

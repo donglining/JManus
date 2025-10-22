@@ -54,6 +54,18 @@ public class EventPublisher {
         waitForConsumerReady();  // ⚠️ 关键修复：等待消费者就绪！
         sendMessage("call-tool", JsonUtil.toJsonString(new EventWrapper<>(userId, callTool)));
     }
+    
+    /**
+     * 发送工具调用消息（支持sessionId，用于多会话隔离）
+     * @param userId 用户ID
+     * @param sessionId 会话ID
+     * @param callTool 工具调用信息
+     */
+    public void publishToolCall(String userId, String sessionId, ResponseCallTool callTool) {
+        log.info("🔧 发送工具调用消息: toolId={}, sessionId={}", callTool.getToolId(), sessionId);
+        waitForConsumerReady();
+        sendMessage("call-tool", JsonUtil.toJsonString(new EventWrapper<>(userId, sessionId, callTool)));
+    }
 
     /**
      * 发送请求消息（带sessionId）

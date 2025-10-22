@@ -87,8 +87,8 @@ public class ReasoningService {
                 throw new RuntimeException("用户未登录");
             }
             
-            // 创建推理工具
-            List<ToolCallback> tools = createReasoningTools(userId);
+            // 创建推理工具（传递 sessionId 以支持多会话隔离）
+            List<ToolCallback> tools = createReasoningTools(userId, sessionId);
             
             // 构建推理提示词
             Map<String, Object> variables = new HashMap<>();
@@ -140,8 +140,10 @@ public class ReasoningService {
                             fullAnswer.append(chunk);
                             
                             // 实时推送到前端（delta 格式，前端会自动追加）
-                            log.info("📤 [ReasoningService] 推送流式 delta: {}", chunk.substring(0, Math.min(20, chunk.length())));
-                            sseService.broadcast(userId, 
+                            // ✅ 使用 sessionId 推送，避免多个对话框收到同一消息
+                            log.info("📤 [ReasoningService] 推送流式 delta 到 sessionId={}: {}", 
+                                sessionId, chunk.substring(0, Math.min(20, chunk.length())));
+                            sseService.sendToSession(sessionId, 
                                 ResponseMessage.text(messageId, "assistant", chunk));
                         }
                     })
@@ -161,7 +163,8 @@ public class ReasoningService {
             if (finalAnswer == null || finalAnswer.trim().isEmpty()) {
                 finalAnswer = "抱歉，我无法处理您的问题。请换个方式描述或联系相关部门。";
                 // 如果没有答案，推送兜底消息
-                sseService.broadcast(userId, 
+                // ✅ 使用 sessionId 推送，避免多个对话框收到同一消息
+                sseService.sendToSession(sessionId, 
                     ResponseMessage.text(messageId, "assistant", finalAnswer));
             }
             
@@ -178,10 +181,10 @@ public class ReasoningService {
 
     
     /**
-     * 创建推理工具集
+     * 创建推理工具集（支持多会话隔离）
      * 🚀 性能优化：添加批量查询工具，支持并行处理多个问题
      */
-    private List<ToolCallback> createReasoningTools(String userId) {
+    private List<ToolCallback> createReasoningTools(String userId, String sessionId) {
         List<ToolCallback> tools = new ArrayList<>();
         
         try {
@@ -190,18 +193,18 @@ public class ReasoningService {
             ToolCallback getUserInfoCallback = createFunctionCallback(getUserInfoTool);
             tools.add(getUserInfoCallback);
             
-            // 2. 单个知识库查询工具（保留，用于单问题场景）
-            QueryKnowledgeBaseTool queryKnowledgeTool = new QueryKnowledgeBaseTool(cybertronService, userId, sseService);
+            // ✅ 2. 单个知识库查询工具（保留，用于单问题场景，支持多会话隔离）
+            QueryKnowledgeBaseTool queryKnowledgeTool = new QueryKnowledgeBaseTool(cybertronService, userId, sessionId, sseService);
             ToolCallback queryKnowledgeCallback = createFunctionCallback(queryKnowledgeTool);
             tools.add(queryKnowledgeCallback);
             
-            // 🚀 3. 批量知识库查询工具（新增，用于多问题并行查询）
-            BatchQueryKnowledgeTool batchQueryTool = new BatchQueryKnowledgeTool(cybertronService, userId, aiCallExecutor, sseService);
+            // ✅ 🚀 3. 批量知识库查询工具（新增，用于多问题并行查询，支持多会话隔离）
+            BatchQueryKnowledgeTool batchQueryTool = new BatchQueryKnowledgeTool(cybertronService, userId, sessionId, aiCallExecutor, sseService);
             ToolCallback batchQueryCallback = createFunctionCallback(batchQueryTool);
             tools.add(batchQueryCallback);
             
-            // 4. 操作执行工具（已经是异步的）
-            MatchTemplateTool matchTemplateTool = new MatchTemplateTool(actionIntentHandler, userId);
+            // ✅ 4. 操作执行工具（已经是异步的，支持多会话隔离）
+            MatchTemplateTool matchTemplateTool = new MatchTemplateTool(actionIntentHandler, userId, sessionId);
             ToolCallback matchTemplateCallback = createFunctionCallback(matchTemplateTool);
             tools.add(matchTemplateCallback);
             

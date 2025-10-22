@@ -17,11 +17,13 @@ public class QueryKnowledgeBaseTool extends ReasoningTool<QueryKnowledgeBaseTool
     
     private final CybertronService cybertronService;
     private final String userId;
+    private final String sessionId;
     private final SseService sseService;
     
-    public QueryKnowledgeBaseTool(CybertronService cybertronService, String userId, SseService sseService) {
+    public QueryKnowledgeBaseTool(CybertronService cybertronService, String userId, String sessionId, SseService sseService) {
         this.cybertronService = cybertronService;
         this.userId = userId;
+        this.sessionId = sessionId;
         this.sseService = sseService;
     }
     
@@ -76,9 +78,14 @@ public class QueryKnowledgeBaseTool extends ReasoningTool<QueryKnowledgeBaseTool
         try {
             log.info("[QueryKnowledgeBaseTool] 查询知识库，question={}", input.getQuestion());
             
-            // 🚀 推送查询开始状态
-            sseService.broadcast(userId, 
-                ResponseMessage.text(statusMessageId, "assistant", "\n\n🔍 正在查询知识库...\n"));
+            // ✅ 推送查询开始状态（精确推送到指定 session）
+            if (sessionId != null && !sessionId.isEmpty()) {
+                sseService.sendToSession(sessionId, 
+                    ResponseMessage.text(statusMessageId, "assistant", "\n\n🔍 正在查询知识库...\n"));
+            } else {
+                sseService.broadcast(userId, 
+                    ResponseMessage.text(statusMessageId, "assistant", "\n\n🔍 正在查询知识库...\n"));
+            }
             
             // 查询知识库
             String knowledgeAnswer = cybertronService.query(input.getQuestion(), userId);
@@ -88,27 +95,42 @@ public class QueryKnowledgeBaseTool extends ReasoningTool<QueryKnowledgeBaseTool
                 && cybertronService.isValidKnowledgeAnswer(input.getQuestion(), knowledgeAnswer)) {
                 log.info("[QueryKnowledgeBaseTool] 知识库检索到有效答案");
                 
-                // 🚀 推送查询完成状态
-                sseService.broadcast(userId, 
-                    ResponseMessage.text(statusMessageId, "assistant", "✅ 知识库查询完成\n\n"));
+                // ✅ 推送查询完成状态（精确推送到指定 session）
+                if (sessionId != null && !sessionId.isEmpty()) {
+                    sseService.sendToSession(sessionId, 
+                        ResponseMessage.text(statusMessageId, "assistant", "✅ 知识库查询完成\n\n"));
+                } else {
+                    sseService.broadcast(userId, 
+                        ResponseMessage.text(statusMessageId, "assistant", "✅ 知识库查询完成\n\n"));
+                }
                 
                 return new ToolExecuteResult(knowledgeAnswer);
             }
             
             log.warn("[QueryKnowledgeBaseTool] 知识库未找到有效答案");
             
-            // 🚀 推送未找到结果状态
-            sseService.broadcast(userId, 
-                ResponseMessage.text(statusMessageId, "assistant", "⚠️ 知识库中未找到相关信息\n\n"));
+            // ✅ 推送未找到结果状态（精确推送到指定 session）
+            if (sessionId != null && !sessionId.isEmpty()) {
+                sseService.sendToSession(sessionId, 
+                    ResponseMessage.text(statusMessageId, "assistant", "⚠️ 知识库中未找到相关信息\n\n"));
+            } else {
+                sseService.broadcast(userId, 
+                    ResponseMessage.text(statusMessageId, "assistant", "⚠️ 知识库中未找到相关信息\n\n"));
+            }
             
             return new ToolExecuteResult("知识库中未找到相关信息");
             
         } catch (Exception e) {
             log.error("[QueryKnowledgeBaseTool] 查询知识库失败", e);
             
-            // 🚀 推送错误状态
-            sseService.broadcast(userId, 
-                ResponseMessage.text(statusMessageId, "assistant", "❌ 知识库查询失败\n\n"));
+            // ✅ 推送错误状态（精确推送到指定 session）
+            if (sessionId != null && !sessionId.isEmpty()) {
+                sseService.sendToSession(sessionId, 
+                    ResponseMessage.text(statusMessageId, "assistant", "❌ 知识库查询失败\n\n"));
+            } else {
+                sseService.broadcast(userId, 
+                    ResponseMessage.text(statusMessageId, "assistant", "❌ 知识库查询失败\n\n"));
+            }
             
             return new ToolExecuteResult("查询知识库失败: " + e.getMessage());
         }

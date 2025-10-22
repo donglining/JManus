@@ -81,6 +81,9 @@ public class PlanService {
     // 用户计划映射（使用内存存储）
     private final Map<String, String> userPlanMap = new java.util.concurrent.ConcurrentHashMap<>();
     
+    // 计划到会话ID的映射（用于支持多会话隔离）
+    private final Map<String, String> planSessionMap = new java.util.concurrent.ConcurrentHashMap<>();
+    
     // ===== 计划匹配功能 =====
     
     /**
@@ -306,15 +309,29 @@ public class PlanService {
     }
     
     /**
-     * 执行计划模板并返回响应
+     * 执行计划模板并返回响应（向后兼容，不传sessionId）
+     * @deprecated 建议使用 executePlan(String, String, String, String) 支持多会话隔离
      * @param planTemplateId 计划模板ID
      * @param message 用户消息
      * @param userId 用户ID
      * @return 响应结果
      */
+    @Deprecated
     public ResponseEntity<Map<String, Object>> executePlan(String planTemplateId, String message, String userId) {
+        return executePlan(planTemplateId, message, userId, null);
+    }
+    
+    /**
+     * 执行计划模板并返回响应（支持多会话隔离）
+     * @param planTemplateId 计划模板ID
+     * @param message 用户消息
+     * @param userId 用户ID
+     * @param sessionId 会话ID（可选，用于多会话隔离）
+     * @return 响应结果
+     */
+    public ResponseEntity<Map<String, Object>> executePlan(String planTemplateId, String message, String userId, String sessionId) {
         try {
-            log.info("[PlanService.executePlan] 开始执行计划模板: {}, 用户ID: {}", planTemplateId, userId);
+            log.info("[PlanService.executePlan] 开始执行计划模板: {}, 用户ID: {}, 会话ID: {}", planTemplateId, userId, sessionId);
             
             String conversationId = memoryService.generateConversationId();
             
@@ -328,8 +345,8 @@ public class PlanService {
             PlanExecutionWrapper wrapper = executePlanTemplate(planTemplateId, null, conversationId,
                     replacementParams, true, null);
             
-            // 保存用户和计划的映射关系
-            saveUserPlan(wrapper.getRootPlanId(), userId);
+            // ✅ 保存用户、计划和会话的映射关系（支持多会话隔离）
+            saveUserPlan(wrapper.getRootPlanId(), userId, sessionId);
             
             // 异步执行
             wrapper.getResult().whenComplete((result, throwable) -> {
@@ -499,6 +516,26 @@ public class PlanService {
     }
     
     /**
+     * 保存用户、计划和会话的映射关系（支持多会话隔离）
+     * @param planId 计划ID
+     * @param userId 用户ID
+     * @param sessionId 会话ID
+     */
+    public void saveUserPlan(String planId, String userId, String sessionId) {
+        if (planId == null || userId == null) {
+            log.error("[PlanService.saveUserPlan] 参数为空: planId={}, userId={}", planId, userId);
+            return;
+        }
+        userPlanMap.put(planId, userId);
+        if (sessionId != null && !sessionId.isEmpty()) {
+            planSessionMap.put(planId, sessionId);
+            log.info("[PlanService.saveUserPlan] 保存映射: planId={}, userId={}, sessionId={}", planId, userId, sessionId);
+        } else {
+            log.info("[PlanService.saveUserPlan] 保存映射: planId={}, userId={} (无sessionId)", planId, userId);
+        }
+    }
+    
+    /**
      * 根据计划ID查询用户ID
      * @param planId 计划ID
      * @return 用户ID，如果不存在则返回null
@@ -512,13 +549,27 @@ public class PlanService {
     }
     
     /**
+     * 根据计划ID查询会话ID
+     * @param planId 计划ID
+     * @return 会话ID，如果不存在则返回null
+     */
+    public String getSessionIdByPlanId(String planId) {
+        String sessionId = planSessionMap.get(planId);
+        if (sessionId == null) {
+            log.debug("[PlanService.getSessionIdByPlanId] 未找到会话ID: planId={}", planId);
+        }
+        return sessionId;
+    }
+    
+    /**
      * 删除计划映射
      * @param planId 计划ID
      */
     public void removeUserPlan(String planId) {
         String userId = userPlanMap.remove(planId);
+        String sessionId = planSessionMap.remove(planId);
         if (userId != null) {
-            log.debug("[PlanService.removeUserPlan] 删除映射: planId={}, userId={}", planId, userId);
+            log.debug("[PlanService.removeUserPlan] 删除映射: planId={}, userId={}, sessionId={}", planId, userId, sessionId);
         }
     }
 }

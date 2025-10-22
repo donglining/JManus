@@ -50,11 +50,22 @@ public class UserInteractionCallListener implements JmanusListener<UserInteracti
             }
         }
 
-        log.info("[UserInteractionCallListener.onEvent] 发送用户交互工具调用, planId={}, userId={}, formId={}", planId, userId, formId);
+        // 获取 sessionId（如果存在）
+        String sessionId = planService.getSessionIdByPlanId(planId);
+        
+        log.info("[UserInteractionCallListener.onEvent] 发送用户交互工具调用, planId={}, userId={}, sessionId={}, formId={}", 
+            planId, userId, sessionId, formId);
         
         // 创建 ResponseCallTool 并传入 planId
         ResponseCallTool callTool = new ResponseCallTool(formId, parametersMap, planId);
-        messagePublisher.publishToolCall(userId, callTool);
+        
+        // ✅ 优先使用带 sessionId 的方法（精确推送）
+        if (sessionId != null && !sessionId.isEmpty()) {
+            messagePublisher.publishToolCall(userId, sessionId, callTool);
+        } else {
+            // 向后兼容：如果没有 sessionId，使用旧方法（会广播）
+            messagePublisher.publishToolCall(userId, callTool);
+        }
     }
 
 }

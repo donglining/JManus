@@ -17,10 +17,12 @@ public class MatchTemplateTool extends ReasoningTool<MatchTemplateTool.Input> {
     
     private final ActionIntentHandler actionIntentHandler;
     private final String userId;
+    private final String sessionId;
     
-    public MatchTemplateTool(ActionIntentHandler actionIntentHandler, String userId) {
+    public MatchTemplateTool(ActionIntentHandler actionIntentHandler, String userId, String sessionId) {
         this.actionIntentHandler = actionIntentHandler;
         this.userId = userId;
+        this.sessionId = sessionId;
     }
     
     @Data
@@ -74,8 +76,8 @@ public class MatchTemplateTool extends ReasoningTool<MatchTemplateTool.Input> {
             // 创建 Intent 对象
             Intent intent = new Intent(IntentType.ACTION, input.getTask(), 1);
             
-            // 委托给 ActionIntentHandler 处理（会异步执行）
-            String result = actionIntentHandler.handle(intent, userId);
+            // ✅ 委托给 ActionIntentHandler 处理（会异步执行，支持多会话隔离）
+            String result = actionIntentHandler.handle(intent, userId, sessionId);
             
             log.info("[MatchTemplateTool] ActionIntentHandler 已启动执行: {}", result);
             

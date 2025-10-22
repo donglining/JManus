@@ -44,11 +44,22 @@ public class FormToolCallListener implements JmanusListener<FormToolCallEvent> {
         parametersMap.put("description", userFormInput.getDescription());
         parametersMap.put("title", userFormInput.getTitle());
         
-        log.info("[FormToolCallListener.onEvent] 发送表单工具调用, planId={}, userId={}", planId, userId);
+        // 获取 sessionId（如果存在）
+        String sessionId = planService.getSessionIdByPlanId(planId);
+        
+        log.info("[FormToolCallListener.onEvent] 发送表单工具调用, planId={}, userId={}, sessionId={}", 
+            planId, userId, sessionId);
         
         // 创建 ResponseCallTool 并传入 planId
         ResponseCallTool callTool = new ResponseCallTool("sys_dynamic_form_input", parametersMap, planId);
-        messagePublisher.publishToolCall(userId, callTool);
+        
+        // ✅ 优先使用带 sessionId 的方法（精确推送）
+        if (sessionId != null && !sessionId.isEmpty()) {
+            messagePublisher.publishToolCall(userId, sessionId, callTool);
+        } else {
+            // 向后兼容：如果没有 sessionId，使用旧方法（会广播）
+            messagePublisher.publishToolCall(userId, callTool);
+        }
     }
 
 }

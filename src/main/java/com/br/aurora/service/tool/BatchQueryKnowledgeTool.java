@@ -26,12 +26,14 @@ public class BatchQueryKnowledgeTool extends ReasoningTool<BatchQueryKnowledgeTo
     
     private final CybertronService cybertronService;
     private final String userId;
+    private final String sessionId;
     private final Executor executor; // 专用线程池
     private final SseService sseService;
     
-    public BatchQueryKnowledgeTool(CybertronService cybertronService, String userId, Executor executor, SseService sseService) {
+    public BatchQueryKnowledgeTool(CybertronService cybertronService, String userId, String sessionId, Executor executor, SseService sseService) {
         this.cybertronService = cybertronService;
         this.userId = userId;
+        this.sessionId = sessionId;
         this.executor = executor;
         this.sseService = sseService;
     }
@@ -101,10 +103,16 @@ public class BatchQueryKnowledgeTool extends ReasoningTool<BatchQueryKnowledgeTo
             
             log.info("🚀 [BatchQueryKnowledgeTool] 开始并行查询 {} 个问题", questions.size());
             
-            // 🚀 推送查询开始状态
-            sseService.broadcast(userId, 
-                ResponseMessage.text(statusMessageId, "assistant", 
-                    String.format("\n\n🔍 正在并行查询 %d 个问题...\n", questions.size())));
+            // ✅ 推送查询开始状态（精确推送到指定 session）
+            if (sessionId != null && !sessionId.isEmpty()) {
+                sseService.sendToSession(sessionId, 
+                    ResponseMessage.text(statusMessageId, "assistant", 
+                        String.format("\n\n🔍 正在并行查询 %d 个问题...\n", questions.size())));
+            } else {
+                sseService.broadcast(userId, 
+                    ResponseMessage.text(statusMessageId, "assistant", 
+                        String.format("\n\n🔍 正在并行查询 %d 个问题...\n", questions.size())));
+            }
             
             long startTime = System.currentTimeMillis();
             AtomicInteger completedCount = new AtomicInteger(0);
@@ -114,11 +122,17 @@ public class BatchQueryKnowledgeTool extends ReasoningTool<BatchQueryKnowledgeTo
                 .map(question -> CompletableFuture.supplyAsync(() -> {
                     QueryResult result = querySingleQuestion(question);
                     
-                    // 每完成一个问题，推送进度更新
+                    // ✅ 每完成一个问题，推送进度更新（精确推送到指定 session）
                     int completed = completedCount.incrementAndGet();
-                    sseService.broadcast(userId, 
-                        ResponseMessage.text(statusMessageId, "assistant", 
-                            String.format("⏳ 进度: %d/%d\n", completed, questions.size())));
+                    if (sessionId != null && !sessionId.isEmpty()) {
+                        sseService.sendToSession(sessionId, 
+                            ResponseMessage.text(statusMessageId, "assistant", 
+                                String.format("⏳ 进度: %d/%d\n", completed, questions.size())));
+                    } else {
+                        sseService.broadcast(userId, 
+                            ResponseMessage.text(statusMessageId, "assistant", 
+                                String.format("⏳ 进度: %d/%d\n", completed, questions.size())));
+                    }
                     
                     return result;
                 }, executor))
@@ -137,11 +151,18 @@ public class BatchQueryKnowledgeTool extends ReasoningTool<BatchQueryKnowledgeTo
             log.info("✅ [BatchQueryKnowledgeTool] 并行查询完成，耗时: {}ms，成功: {}/{}", 
                 elapsed, successCount, questions.size());
             
-            // 🚀 推送查询完成状态
-            sseService.broadcast(userId, 
-                ResponseMessage.text(statusMessageId, "assistant", 
-                    String.format("✅ 批量查询完成！耗时 %.1f 秒，成功 %d/%d\n\n", 
-                        elapsed / 1000.0, successCount, questions.size())));
+            // ✅ 推送查询完成状态（精确推送到指定 session）
+            if (sessionId != null && !sessionId.isEmpty()) {
+                sseService.sendToSession(sessionId, 
+                    ResponseMessage.text(statusMessageId, "assistant", 
+                        String.format("✅ 批量查询完成！耗时 %.1f 秒，成功 %d/%d\n\n", 
+                            elapsed / 1000.0, successCount, questions.size())));
+            } else {
+                sseService.broadcast(userId, 
+                    ResponseMessage.text(statusMessageId, "assistant", 
+                        String.format("✅ 批量查询完成！耗时 %.1f 秒，成功 %d/%d\n\n", 
+                            elapsed / 1000.0, successCount, questions.size())));
+            }
             
             // 构建格式化的结果
             StringBuilder response = new StringBuilder();

@@ -152,9 +152,10 @@ public class ChatService {
      * 处理复杂操作（ACTION）- 匹配模板执行
      * @param message 用户消息
      * @param userId 用户ID
+     * @param sessionId 会话ID
      * @return 响应结果
      */
-    private ResponseEntity<Map<String, Object>> handleComplexAction(String message, String userId) {
+    private ResponseEntity<Map<String, Object>> handleComplexAction(String message, String userId, String sessionId) {
         try {
             log.info(" 开始智能匹配计划模板...");
             String planTemplateId = planService.matchPlanTemplate(message);
@@ -162,7 +163,7 @@ public class ChatService {
             // 找到模板 - 执行模板
             if (planTemplateId != null && !planTemplateId.trim().isEmpty()) {
                 log.info(" 匹配到计划模板，执行: {}", planTemplateId);
-                return planService.executePlan(planTemplateId, message, userId);
+                return planService.executePlan(planTemplateId, message, userId, sessionId);
             }
             
             // 没有找到模板 - 返回友好提示

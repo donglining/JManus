@@ -65,17 +65,25 @@ public class CallToolListener implements RocketMQListener<String> {
             log.info("   Step 1 complete: JSON parsed successfully");
             
             String userId = eventWrapper.getUserId();
+            String sessionId = eventWrapper.getSessionId();
             ResponseCallTool callTool = eventWrapper.getData();
             
             log.info("   UserId: {}", userId);
+            log.info("   SessionId: {}", sessionId);
             log.info("   ToolId: {}", callTool != null ? callTool.getToolId() : "null");
             
-            // 通过SSE推送给前端
-            log.info("   Step 2: Broadcasting to SSE...");
-            sseService.broadcast(userId, ResponseData.callTool(callTool));
-            
-            log.info("[CallToolListener.onMessage] 工具调用消息已通过SSE推送成功！userId={}, toolId={}",
-                userId, callTool.getToolId());
+            // ✅ 优先使用 sessionId 推送（精确推送），fallback 到 userId（广播）
+            log.info("   Step 2: Sending to SSE...");
+            if (sessionId != null && !sessionId.isEmpty()) {
+                sseService.sendToSession(sessionId, ResponseData.callTool(callTool));
+                log.info("[CallToolListener.onMessage] 工具调用消息已推送到 sessionId={}, toolId={}",
+                    sessionId, callTool.getToolId());
+            } else {
+                // 向后兼容：如果没有 sessionId，则广播给该用户的所有会话
+                sseService.broadcast(userId, ResponseData.callTool(callTool));
+                log.info("[CallToolListener.onMessage] 工具调用消息已广播到 userId={} 的所有会话, toolId={}",
+                    userId, callTool.getToolId());
+            }
             
         } catch (Exception e) {
             log.error(" [CallToolListener.onMessage] 处理工具调用消息时出错: {}", message, e);

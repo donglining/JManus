@@ -50,12 +50,18 @@ public class ResponseMessageListener implements RocketMQListener<String> {
             );
             
             String userId = eventWrapper.getUserId();
+            String sessionId = eventWrapper.getSessionId();
             ResponseMessage responseMessage = eventWrapper.getData();
             
-            // 通过SSE推送给前端
-            sseService.broadcast(userId, responseMessage);
-            
-            log.info("[ResponseMessageListener.onMessage] 响应消息已通过SSE推送, userId={}", userId);
+            // ✅ 优先使用 sessionId 推送（精确推送），fallback 到 userId（广播）
+            if (sessionId != null && !sessionId.isEmpty()) {
+                sseService.sendToSession(sessionId, responseMessage);
+                log.info("[ResponseMessageListener.onMessage] 响应消息已通过SSE推送到 sessionId={}", sessionId);
+            } else {
+                // 向后兼容：如果没有 sessionId，则广播给该用户的所有会话
+                sseService.broadcast(userId, responseMessage);
+                log.info("[ResponseMessageListener.onMessage] 响应消息已广播到 userId={} 的所有会话", userId);
+            }
             
         } catch (Exception e) {
             log.error("[ResponseMessageListener.onMessage] 处理响应消息时出错: {}", message, e);
