@@ -9,6 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicLong;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -18,6 +19,7 @@ import com.br.proxy.sse.vo.ResponseData;
 
 import cn.hutool.core.util.StrUtil;
 
+@Slf4j
 @Service
 public class SseService {
     private static final Map<String, SseEmitter> emitters = new ConcurrentHashMap<>();
@@ -30,7 +32,7 @@ public class SseService {
     }
 
     public SseEmitter getSseEmitter(String sessionId, String userId) {
-        System.out.println("sessionId = " + sessionId);
+        log.info("sessionId = " + sessionId);
         SseEmitter emitter = emitters.get(sessionId);
         if (emitter != null && sendHeartbeat(emitter)) {
             return emitter;
@@ -43,12 +45,12 @@ public class SseService {
         List<String> deadEmitters = new ArrayList<>();
         emitters.forEach((sessionId, emitter) -> {
             if (!sendHeartbeat(emitter)) {
-                System.out.println("sendHeartbeat error: remove emitter: " + sessionId);
+                log.info("sendHeartbeat error: remove emitter: " + sessionId);
                 deadEmitters.add(sessionId);
             }
         });
         deadEmitters.forEach(emitters::remove);
-        System.out.println("Heartbeat sent. Active emitters: " + emitters.size());
+        log.info("Heartbeat sent. Active emitters: " + emitters.size());
     }
 
     public boolean sendHeartbeat(SseEmitter emitter) {
@@ -57,7 +59,7 @@ public class SseService {
                     .id(UUID.randomUUID().toString())
                     .name("heartbeat")
                     .data(new ResponseData<>("heartbeat", "ok")));
-            System.out.println("sendHeartbeat ok");
+            log.info("sendHeartbeat ok");
             return true;
         } catch (Throwable e) {
             return false;
@@ -69,15 +71,15 @@ public class SseService {
         emitters.put(sessionId, emitter);
         userSessionsMap.computeIfAbsent(userId, k -> new ConcurrentLinkedQueue<>()).add(sessionId);
         emitter.onError((e) -> {
-            System.out.println("error");
+            log.info("error");
             emitters.remove(sessionId, emitter);
         });
         emitter.onCompletion(() -> {
-            System.out.println("completion");
+            log.info("completion");
             emitters.remove(sessionId, emitter);
         });
         emitter.onTimeout(() -> {
-            System.out.println("timeout");
+            log.info("timeout");
             emitters.remove(sessionId, emitter);
         });
         // 立即发送连接成功事件，确保SSE连接建立
@@ -86,10 +88,10 @@ public class SseService {
                     .id(UUID.randomUUID().toString())
                     .name("connected")
                     .data(new ResponseData<>("connected", Map.of("sessionId", sessionId, "userId", userId))));
-            System.out.println("SSE connection established for session: " + sessionId);
+            log.info("SSE connection established for session: " + sessionId);
         }
         catch (Exception e) {
-            System.out.println("Failed to send initial SSE event: " + e.getMessage());
+            log.info("Failed to send initial SSE event: " + e.getMessage());
             emitters.remove(sessionId);
             throw new RuntimeException("Failed to establish SSE connection", e);
         }
@@ -115,7 +117,7 @@ public class SseService {
                         .name("chat")
                         .data(data));
             } catch (Throwable e) {
-                System.out.println("broadcast error: remove emitter: " + sessionId);
+                log.info("broadcast error: remove emitter: " + sessionId);
                 deadEmitters.add(sessionId);
             }
         });
@@ -136,7 +138,7 @@ public class SseService {
     public <T> void sendToSession(String sessionId, ResponseData<T> data) {
         SseEmitter emitter = emitters.get(sessionId);
         if (emitter == null) {
-            System.out.println("sendToSession: emitter not found for sessionId: " + sessionId);
+            log.info("sendToSession: emitter not found for sessionId: " + sessionId);
             return;
         }
         try {
@@ -144,9 +146,9 @@ public class SseService {
                     .id(UUID.randomUUID().toString())
                     .name("chat")
                     .data(data));
-            System.out.println("✅ 消息已推送到 sessionId: " + sessionId);
+            log.info("✅ 消息已推送到 sessionId: " + sessionId);
         } catch (Throwable e) {
-            System.out.println("sendToSession error for sessionId: " + sessionId + ", error: " + e.getMessage());
+            log.info("sendToSession error for sessionId: " + sessionId + ", error: " + e.getMessage());
             emitters.remove(sessionId);
         }
     }
