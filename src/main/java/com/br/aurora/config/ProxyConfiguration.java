@@ -87,10 +87,15 @@ public class ProxyConfiguration {
 
                         // 配置 nonProxyHosts（白名单）
                         if (proxyProperties.getNonProxyHosts() != null && !proxyProperties.getNonProxyHosts().trim().isEmpty()) {
-                            // Reactor Netty 使用逗号分隔，需要转换格式
-                            String nonProxyHosts = proxyProperties.getNonProxyHosts().replace("|", ",");
-                            proxyBuilder.nonProxyHosts(nonProxyHosts);
-                            log.info("✅ WebClient nonProxyHosts configured: {}", nonProxyHosts);
+                            // Reactor Netty 需要正则表达式格式，转换通配符
+                            String[] hosts = proxyProperties.getNonProxyHosts().split("\\|");
+                            String nonProxyHostsRegex = java.util.Arrays.stream(hosts)
+                                .map(String::trim)
+                                .filter(s -> !s.isEmpty())
+                                .map(s -> s.replace(".", "\\.").replace("*", ".*"))
+                                .collect(java.util.stream.Collectors.joining("|"));
+                            proxyBuilder.nonProxyHosts(nonProxyHostsRegex);
+                            log.info("✅ WebClient nonProxyHosts configured (regex): {}", nonProxyHostsRegex);
                         }
                     })
                     // 配置优雅关闭，避免 EventExecutor terminated 错误
