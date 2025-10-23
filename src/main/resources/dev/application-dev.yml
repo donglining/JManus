@@ -25,7 +25,7 @@ proxy:
   schema: http
   username: spehr
   password: Pm82kkaU
-  nonProxyHosts: localhost|127.0.0.1|*.brapp.com|10.*|192.168.*|*.cybotstar.cn  # 不使用代理的主机列表，赛博坦知识库不走代理
+  nonProxyHosts: localhost|127.0.0.1|*.brapp.com|10.*|192.168.*|*.cybotstar.cn|*.100credit.cn  # 不使用代理的主机列表，赛博坦知识库不走代理
 
 # 赛博坦知识库配置
 cybertron:
