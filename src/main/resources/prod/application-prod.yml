@@ -17,7 +17,7 @@ rocketmq:
 
 proxy:
   enabled: true
-  host: squid-proxy-pre.brapp.com
+  host: squid-proxy.brapp.com
   port: 3128
   schema: http
   username: spehr
