@@ -1,6 +1,7 @@
 package com.br.aurora.config;
 
 
+import io.netty.channel.ChannelOption;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -12,6 +13,7 @@ import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.netty.http.client.HttpClient;
+import reactor.netty.resources.ConnectionProvider;
 import reactor.netty.transport.ProxyProvider;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
@@ -32,12 +34,28 @@ public class ProxyConfiguration {
     private ProxyProperties proxyProperties;
 
     /**
+     * 配置共享的 ConnectionProvider
+     * 解决 EventExecutor terminated 问题
+     */
+    @Bean
+    public ConnectionProvider connectionProvider() {
+        return ConnectionProvider.builder("proxy-connection-pool")
+                .maxConnections(500)
+                .maxIdleTime(Duration.ofSeconds(20))
+                .maxLifeTime(Duration.ofSeconds(60))
+                .pendingAcquireTimeout(Duration.ofSeconds(60))
+                .evictInBackground(Duration.ofSeconds(120))
+                .build();
+    }
+
+    /**
      * 配置支持代理的WebClient.Builder
      * 使用Reactor Netty HttpClient直接配置代理和认证
+     * 使用共享的 ConnectionProvider 和优化的配置来避免 EventExecutor terminated 错误
      */
     @Bean
     @Primary
-    public WebClient.Builder webClientBuilder() {
+    public WebClient.Builder webClientBuilder(ConnectionProvider connectionProvider) {
         log.info("Configuring WebClient with Reactor Netty proxy support");
 
         if (proxyProperties.isEnabled() && proxyProperties.getHost() != null) {
@@ -46,9 +64,14 @@ public class ProxyConfiguration {
                     proxyProperties.getPort(),
                     proxyProperties.getUsername() != null ? "YES" : "NO");
 
-            // 创建HttpClient并配置代理
-            HttpClient httpClient = HttpClient.create()
+            // 创建HttpClient并配置代理，使用共享的 ConnectionProvider
+            HttpClient httpClient = HttpClient.create(connectionProvider)
                     .responseTimeout(Duration.ofSeconds(60))
+                    // 配置连接超时
+                    .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 30000)
+                    // 启用 TCP keepalive
+                    .option(ChannelOption.SO_KEEPALIVE, true)
+                    // 配置代理
                     .proxy(proxy -> {
                         ProxyProvider.Builder proxyBuilder = proxy
                                 .type(ProxyProvider.Proxy.HTTP)
@@ -61,6 +84,22 @@ public class ProxyConfiguration {
                             proxyBuilder.username(proxyProperties.getUsername()).password(s -> password);
                             log.info("🔐 WebClient proxy authentication configured for user: {}", proxyProperties.getUsername());
                         }
+                    })
+                    // 配置优雅关闭，避免 EventExecutor terminated 错误
+                    .doOnChannelInit((observer, channel, remoteAddress) -> {
+                        channel.pipeline().addLast(new io.netty.channel.ChannelInboundHandlerAdapter() {
+                            @Override
+                            public void exceptionCaught(io.netty.channel.ChannelHandlerContext ctx, Throwable cause) {
+                                // 忽略 EventExecutor terminated 相关错误
+                                if (cause instanceof java.util.concurrent.RejectedExecutionException 
+                                    && cause.getMessage() != null 
+                                    && cause.getMessage().contains("event executor terminated")) {
+                                    log.debug("Ignored EventExecutor terminated exception during channel cleanup");
+                                    return;
+                                }
+                                ctx.fireExceptionCaught(cause);
+                            }
+                        });
                     });
 
             ReactorClientHttpConnector connector = new ReactorClientHttpConnector(httpClient);
@@ -70,7 +109,16 @@ public class ProxyConfiguration {
                     .codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(10 * 1024 * 1024)); // 10MB
         } else {
             log.info("🔄 WebClient using direct connection (no proxy)");
+            // 即使不使用代理，也配置共享的 ConnectionProvider
+            HttpClient httpClient = HttpClient.create(connectionProvider)
+                    .responseTimeout(Duration.ofSeconds(60))
+                    .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 30000)
+                    .option(ChannelOption.SO_KEEPALIVE, true);
+            
+            ReactorClientHttpConnector connector = new ReactorClientHttpConnector(httpClient);
+            
             return WebClient.builder()
+                    .clientConnector(connector)
                     .codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(10 * 1024 * 1024)); // 10MB
         }
     }
