@@ -76,9 +76,9 @@ public class CybertronService {
                 
                 @Override
                 public void onMessage(WebSocketResponse message) {
-//                    log.info("📨 收到赛博坦消息: type={}, content={}",
-//                        message != null ? message.getClass().getSimpleName() : "null",
-//                        message);
+                    log.info("📨 收到赛博坦消息: type={}, content={}",
+                        message != null ? message.getClass().getSimpleName() : "null",
+                        message);
                 }
                 
                 @Override

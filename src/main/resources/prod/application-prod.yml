@@ -21,7 +21,7 @@ proxy:
   port: 3128
   schema: http
   username: spehr
-  password: Pm82kkaU
+  password: t4Ow3Xue
   nonProxyHosts: localhost|127.0.0.1|*.brapp.com|10.*|192.168.*|*.100credit.cn  # 不使用代理的主机列表
 
 # 赛博坦知识库配置
