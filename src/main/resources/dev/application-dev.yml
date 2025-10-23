@@ -19,7 +19,7 @@ rocketmq:
     group: aurora-proxy-producer-group   # 生产者组名
 
 proxy:
-  enabled: false
+  enabled: true  # 启用代理以访问火山引擎 API
   host: squid-proxy-pre.brapp.com
   port: 3128
   schema: http

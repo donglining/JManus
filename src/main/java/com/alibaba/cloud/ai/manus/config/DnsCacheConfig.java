@@ -15,18 +15,21 @@
  */
 package com.alibaba.cloud.ai.manus.config;
 
+import com.br.aurora.config.ProxyProperties;
 import io.netty.channel.ChannelOption;
 import io.netty.handler.timeout.ReadTimeoutHandler;
 import io.netty.handler.timeout.WriteTimeoutHandler;
 import io.netty.resolver.DefaultAddressResolverGroup;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.netty.http.client.HttpClient;
 import reactor.netty.resources.ConnectionProvider;
+import reactor.netty.transport.ProxyProvider;
 
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
@@ -40,12 +43,15 @@ public class DnsCacheConfig {
 
 	private static final Logger log = LoggerFactory.getLogger(DnsCacheConfig.class);
 
+	@Autowired(required = false)
+	private ProxyProperties proxyProperties;
+
 	/**
-	 * Configure WebClient with DNS cache
+	 * Configure WebClient with DNS cache and proxy support
 	 */
 	@Bean
 	public WebClient webClientWithDnsCache() {
-		log.info("Configuring WebClient with DNS cache and extended timeouts");
+		log.info("Configuring WebClient with DNS cache, extended timeouts and proxy support");
 
 		// Create connection provider with increased connection pool size and timeout
 		ConnectionProvider connectionProvider = ConnectionProvider.builder("dns-cache-pool")
@@ -60,15 +66,46 @@ public class DnsCacheConfig {
 		HttpClient httpClient = HttpClient.create(connectionProvider)
 			// Use default address resolver group (includes DNS cache)
 			.resolver(DefaultAddressResolverGroup.INSTANCE)
-			// Set connection timeout
-			.option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 30000) // 30 seconds
-			// Set read timeout
-			.doOnConnected(conn -> conn.addHandlerLast(new ReadTimeoutHandler(60, TimeUnit.SECONDS))
-				.addHandlerLast(new WriteTimeoutHandler(60, TimeUnit.SECONDS)))
+			// Set connection timeout - 增加到 60 秒以适应较慢的网络
+			.option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 60000) // 60 seconds
+			// Set read timeout - 增加到 120 秒
+			.doOnConnected(conn -> conn.addHandlerLast(new ReadTimeoutHandler(120, TimeUnit.SECONDS))
+				.addHandlerLast(new WriteTimeoutHandler(120, TimeUnit.SECONDS)))
 			// Enable TCP keep-alive
 			.option(ChannelOption.SO_KEEPALIVE, true)
 			// Set TCP_NODELAY
 			.option(ChannelOption.TCP_NODELAY, true);
+
+		// 如果启用了代理，配置代理
+		if (proxyProperties != null && proxyProperties.isEnabled() && proxyProperties.getHost() != null) {
+			log.info("✅ WebClient (DNS Cache) with proxy: {}:{} (auth: {})", 
+					proxyProperties.getHost(), 
+					proxyProperties.getPort(),
+					proxyProperties.getUsername() != null ? "YES" : "NO");
+
+			httpClient = httpClient.proxy(proxy -> {
+				ProxyProvider.Builder proxyBuilder = proxy
+					.type(ProxyProvider.Proxy.HTTP)
+					.host(proxyProperties.getHost())
+					.port(proxyProperties.getPort());
+				
+				// 如果有认证信息，配置认证
+				if (proxyProperties.getUsername() != null && !proxyProperties.getUsername().trim().isEmpty()) {
+					String password = proxyProperties.getPassword() != null ? proxyProperties.getPassword() : "";
+					proxyBuilder.username(proxyProperties.getUsername()).password(s -> password);
+					log.info("🔐 WebClient (DNS Cache) proxy authentication configured for user: {}", proxyProperties.getUsername());
+				}
+
+				// 配置 nonProxyHosts
+				if (proxyProperties.getNonProxyHosts() != null && !proxyProperties.getNonProxyHosts().trim().isEmpty()) {
+					String nonProxyHosts = proxyProperties.getNonProxyHosts().replace("|", ",");
+					proxyBuilder.nonProxyHosts(nonProxyHosts);
+					log.info("🔧 WebClient (DNS Cache) non-proxy hosts: {}", nonProxyHosts);
+				}
+			});
+		} else {
+			log.info("🔄 WebClient (DNS Cache) using direct connection (no proxy)");
+		}
 
 		return WebClient.builder()
 			.clientConnector(new ReactorClientHttpConnector(httpClient))
