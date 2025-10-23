@@ -7,8 +7,8 @@ import com.br.aurora.component.redis.RedisClientTemplate;
 import com.br.aurora.context.UserContext;
 import com.br.common.consts.AuthConst;
 import com.br.common.util.CookieKit;
+import com.br.aurora.service.EhrService;
 import com.br.erp.ehr.model.EmployeeBean;
-import com.br.erp.ehr.service.EmployeeOnJobService;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 public class LoginService {
     @Resource
-    private EmployeeOnJobService employeeOnJobService;
+    private EhrService ehrService;
     @Resource
     private WebClient.Builder webClientBuilder;
     @Resource
@@ -90,9 +90,9 @@ public class LoginService {
         String username = jsonObject.getString("username");
         log.info("CAS 返回用户名: {}", username);
 
-        EmployeeBean employee = employeeOnJobService.getEmployeeByUsername(username);
+        EmployeeBean employee = ehrService.getEmployeeByUsername(username);
         if (employee == null) {
-            log.error("调用 EHR 查询用户失败，username: {}", username);
+            log.error("调用 EHR 查询用户失败（OkHttp 直连），username: {}", username);
             throw new RuntimeException("调用 EHR 查询用户失败，username: " + username);
         }
         UserContext userContext = new UserContext();

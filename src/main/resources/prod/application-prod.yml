@@ -34,3 +34,9 @@ cybertron:
   segment:
     code: 123456787
   timeout: 30  # 查询超时时间（秒）
+
+
+ehr:
+  starter:
+    url: https://recruit.100credit.cn
+    token: eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJleHAiOjQxMDI0MTYwMDB9.BUvGSyn3ds3ivc1dAya6-oTZC5PlJtJdZ9cUudRZfBGh3E5WKKtG_M0Qfw_BBm1PKRbUYNX7vZo8OwDzyLS0lQ
