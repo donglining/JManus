@@ -63,7 +63,7 @@ public class EhrService {
 
             String url = ehrUrl + "/api/open/getEmpOARedis?token=" + ehrToken + "&casId=" + username;
             
-            log.debug("Calling EHR API (direct connection): {}", url);
+            log.info("Calling EHR API (direct connection): {}", url);
 
             // 构建请求
             Request request = new Request.Builder()
@@ -84,7 +84,7 @@ public class EhrService {
                     return null;
                 }
 
-                log.debug("EHR API response: {}", responseBody);
+                log.info("EHR API response: {}", responseBody);
 
                 // 解析响应
                 Result<List<EmployeeBean>> result = objectMapper.readValue(
