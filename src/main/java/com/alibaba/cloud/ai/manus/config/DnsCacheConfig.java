@@ -74,7 +74,23 @@ public class DnsCacheConfig {
 			// Enable TCP keep-alive
 			.option(ChannelOption.SO_KEEPALIVE, true)
 			// Set TCP_NODELAY
-			.option(ChannelOption.TCP_NODELAY, true);
+			.option(ChannelOption.TCP_NODELAY, true)
+			// 配置优雅关闭，避免 EventExecutor terminated 错误
+			.doOnChannelInit((observer, channel, remoteAddress) -> {
+				channel.pipeline().addLast(new io.netty.channel.ChannelInboundHandlerAdapter() {
+					@Override
+					public void exceptionCaught(io.netty.channel.ChannelHandlerContext ctx, Throwable cause) {
+						// 忽略 EventExecutor terminated 相关错误
+						if (cause instanceof java.util.concurrent.RejectedExecutionException 
+							&& cause.getMessage() != null 
+							&& cause.getMessage().contains("event executor terminated")) {
+							log.debug("Ignored EventExecutor terminated exception during channel cleanup");
+							return;
+						}
+						ctx.fireExceptionCaught(cause);
+					}
+				});
+			});
 
 		// 如果启用了代理，配置代理
 		if (proxyProperties != null && proxyProperties.isEnabled() && proxyProperties.getHost() != null) {
