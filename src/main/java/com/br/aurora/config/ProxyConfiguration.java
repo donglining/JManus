@@ -84,6 +84,14 @@ public class ProxyConfiguration {
                             proxyBuilder.username(proxyProperties.getUsername()).password(s -> password);
                             log.info("🔐 WebClient proxy authentication configured for user: {}", proxyProperties.getUsername());
                         }
+
+                        // 配置 nonProxyHosts（白名单）
+                        if (proxyProperties.getNonProxyHosts() != null && !proxyProperties.getNonProxyHosts().trim().isEmpty()) {
+                            // Reactor Netty 使用逗号分隔，需要转换格式
+                            String nonProxyHosts = proxyProperties.getNonProxyHosts().replace("|", ",");
+                            proxyBuilder.nonProxyHosts(nonProxyHosts);
+                            log.info("✅ WebClient nonProxyHosts configured: {}", nonProxyHosts);
+                        }
                     })
                     // 配置优雅关闭，避免 EventExecutor terminated 错误
                     .doOnChannelInit((observer, channel, remoteAddress) -> {

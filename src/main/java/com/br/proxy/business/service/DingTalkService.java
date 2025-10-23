@@ -7,12 +7,10 @@ import com.br.common.consts.AuthConst;
 import com.br.common.dto.DingTalkConfig;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.reactive.function.client.WebClient;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -29,7 +27,7 @@ public class DingTalkService {
     private ConfigService configService;
 
     @Resource
-    private RestTemplate restTemplate;
+    private WebClient.Builder webClientBuilder;
 
     private DingTalkConfig dingTalkConfig;
 
@@ -48,12 +46,20 @@ public class DingTalkService {
         }
         String accessToken = getAccessToken();
         String url = "https://oapi.dingtalk.com/topapi/v2/user/getuserinfo?access_token=" + accessToken;
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
+        
+        // 使用 WebClient 替代 RestTemplate（支持代理）
+        WebClient webClient = webClientBuilder.build();
         Map<String, String> body = new HashMap<>();
         body.put("code", code);
-        HttpEntity<Map<String, String>> requestEntity = new HttpEntity<>(body, headers);
-        JSONObject response = restTemplate.postForObject(url, requestEntity, JSONObject.class);
+        
+        JSONObject response = webClient.post()
+                .uri(url)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(body)
+                .retrieve()
+                .bodyToMono(JSONObject.class)
+                .block();
+        
         log.info("获取钉钉用户信息: {}, code: {}", response, code);
         if (response != null && response.getInteger("errcode") == 0) {
             JSONObject result = response.getJSONObject("result");
@@ -79,7 +85,15 @@ public class DingTalkService {
 
     private String setAccessToken() {
         String url = "https://oapi.dingtalk.com/gettoken?appkey=" + this.dingTalkConfig.getClientId() + "&appsecret=" + this.dingTalkConfig.getClientSecret();
-        JSONObject response = restTemplate.getForObject(url, JSONObject.class);
+        
+        // 使用 WebClient 替代 RestTemplate（支持代理）
+        WebClient webClient = webClientBuilder.build();
+        JSONObject response = webClient.get()
+                .uri(url)
+                .retrieve()
+                .bodyToMono(JSONObject.class)
+                .block();
+        
         log.info("获取钉钉AccessToken: {}", response);
         String accessToken;
         if (response != null && response.getInteger("errcode") == 0) {

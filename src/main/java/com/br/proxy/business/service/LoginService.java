@@ -15,10 +15,13 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.springframework.beans.BeanUtils;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
 
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 @Service
@@ -27,7 +30,7 @@ public class LoginService {
     @Resource
     private EmployeeOnJobService employeeOnJobService;
     @Resource
-    private RestTemplate restTemplate;
+    private WebClient.Builder webClientBuilder;
     @Resource
     private ConfigService configService;
     @Resource
@@ -37,16 +40,31 @@ public class LoginService {
         String casDingTalkUrl = configService.getConfigValue("cas.dingTalk.url");
         String url = casDingTalkUrl + "?code=" + code;
         log.info("调用 CAS 获取用户信息，URL: {}, code: {}", url, code);
-        ResponseEntity<String> responseEntity = restTemplate.postForEntity(url, null, String.class);
-        log.info("CAS 返回状态码: {}", responseEntity.getStatusCode());
-        if (!responseEntity.getStatusCode().is2xxSuccessful()) {
-            log.error("调用 CAS 登录失败，status: {}, body: {}", responseEntity.getStatusCode(), responseEntity.getBody());
-            throw new RuntimeException("调用 CAS 登录失败，status: " + responseEntity.getStatusCode());
+        
+        // 使用 WebClient 替代 RestTemplate（支持代理配置）
+        WebClient webClient = webClientBuilder.build();
+        
+        // 发送请求并获取响应（包含响应头）
+        Mono<ResponseEntity<String>> responseMono = webClient.post()
+                .uri(url)
+                .retrieve()
+                .toEntity(String.class);
+        
+        ResponseEntity<String> responseEntity = responseMono.block();
+        
+        if (responseEntity == null || !responseEntity.getStatusCode().is2xxSuccessful()) {
+            log.error("调用 CAS 登录失败，status: {}, body: {}", 
+                    responseEntity != null ? responseEntity.getStatusCode() : "null", 
+                    responseEntity != null ? responseEntity.getBody() : "null");
+            throw new RuntimeException("调用 CAS 登录失败，status: " + 
+                    (responseEntity != null ? responseEntity.getStatusCode() : "null"));
         }
+        
+        log.info("CAS 返回状态码: {}", responseEntity.getStatusCode());
 
         // 获取响应头中的Cookie值
         String casCookieValue = null;
-        java.util.List<String> setCookieHeaders = responseEntity.getHeaders().get("Set-Cookie");
+        List<String> setCookieHeaders = responseEntity.getHeaders().get(HttpHeaders.SET_COOKIE);
         if (setCookieHeaders != null) {
             for (String setCookieHeader : setCookieHeaders) {
                 if (setCookieHeader != null && setCookieHeader.startsWith("cas_cookie_key=")) {
