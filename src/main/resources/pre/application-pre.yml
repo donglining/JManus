@@ -28,7 +28,7 @@ proxy:
 # 赛博坦知识库配置
 cybertron:
   websocket:
-    url: wss://www.cybotstar.cn/openapi/v1/ws/dialog/
+    url: wss://saibotan.100credit.cn/openapi/v1/ws/dialog/
   robot:
     key: 13TDs9jmvR793QpUJuBCQ%2BBqpng%3D
     token: MTc2MTAzMzc2MjkyOApMTWh6ampLZnFYMW9vRGNjTEcrQVdVOUM4Yjg9
