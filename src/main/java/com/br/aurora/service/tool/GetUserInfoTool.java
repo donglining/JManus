@@ -2,7 +2,6 @@ package com.br.aurora.service.tool;
 
 import com.alibaba.cloud.ai.manus.tool.code.ToolExecuteResult;
 import com.br.aurora.context.UserContext;
-import com.br.aurora.service.UserInfoService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -13,19 +12,18 @@ import java.util.Map;
 /**
  * 查询用户个人信息工具
  * 用于获取当前用户的详细信息，如姓名、部门、入职时间等
- * 复现SimpleIntentHandler的逻辑，但不通过SSE发送，直接返回数据供ReasoningAgent使用
+ * 
+ * ⚠️ 注意：为了避免多线程 ThreadLocal 问题，直接接收 UserContext 对象
  */
 @Slf4j
 public class GetUserInfoTool extends ReasoningTool<GetUserInfoTool.Input> {
     
-    private final UserInfoService userInfoService;
     private final ObjectMapper objectMapper;
-    private final String userId;
+    private final UserContext userContext;  // 直接持有用户上下文，不依赖 ThreadLocal
     
-    public GetUserInfoTool(UserInfoService userInfoService, ObjectMapper objectMapper, String userId) {
-        this.userInfoService = userInfoService;
+    public GetUserInfoTool(ObjectMapper objectMapper, UserContext userContext) {
         this.objectMapper = objectMapper;
-        this.userId = userId;
+        this.userContext = userContext;
     }
     
     @Data
@@ -71,10 +69,8 @@ public class GetUserInfoTool extends ReasoningTool<GetUserInfoTool.Input> {
     @Override
     public ToolExecuteResult run(Input input) {
         try {
-            log.info("[GetUserInfoTool] 查询用户信息（不通过SSE），userId={}, query={}", userId, input.getQuery());
-            
-            // 复现SimpleIntentHandler的逻辑：直接获取用户信息
-            UserContext userContext = userInfoService.getUserInfo(userId);
+            log.info("[GetUserInfoTool] 查询用户信息，userId={}, query={}", 
+                userContext != null ? userContext.getUserId() : "unknown", input.getQuery());
             
             if (userContext == null) {
                 return new ToolExecuteResult("未找到用户信息");

@@ -24,9 +24,6 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.Executor;
 
@@ -45,9 +42,6 @@ public class ReasoningService {
     
     @Autowired
     private PromptService promptService;
-    
-    @Autowired
-    private UserInfoService userInfoService;
     
     @Autowired
     private CybertronService cybertronService;
@@ -90,8 +84,8 @@ public class ReasoningService {
                 throw new RuntimeException("用户未登录");
             }
             
-            // 创建推理工具（传递 sessionId 以支持多会话隔离）
-            List<ToolCallback> tools = createReasoningTools(userId, sessionId);
+            // 创建推理工具（传递 sessionId 以支持多会话隔离，传递 userContext 避免多线程问题）
+            List<ToolCallback> tools = createReasoningTools(userContext, userId, sessionId);
             log.info("[ReasoningService] 当前询问用户登录信息：{}", userContext);
             // 构建推理提示词 - 注入完整的用户上下文信息
             // 构建推理提示词
@@ -186,13 +180,14 @@ public class ReasoningService {
     /**
      * 创建推理工具集（支持多会话隔离）
      * 🚀 性能优化：添加批量查询工具，支持并行处理多个问题
+     * ⚠️ 显式传递 UserContext，避免多线程 ThreadLocal 问题
      */
-    private List<ToolCallback> createReasoningTools(String userId, String sessionId) {
+    private List<ToolCallback> createReasoningTools(UserContext userContext, String userId, String sessionId) {
         List<ToolCallback> tools = new ArrayList<>();
         
         try {
-            // 1. 用户信息查询工具（快速，不需要优化）
-            GetUserInfoTool getUserInfoTool = new GetUserInfoTool(userInfoService, objectMapper, userId);
+            // 1. 用户信息查询工具（直接传递 UserContext，避免多线程问题）
+            GetUserInfoTool getUserInfoTool = new GetUserInfoTool(objectMapper, userContext);
             ToolCallback getUserInfoCallback = createFunctionCallback(getUserInfoTool);
             tools.add(getUserInfoCallback);
             
