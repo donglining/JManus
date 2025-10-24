@@ -1,0 +1,12 @@
+spring:
+  redis:
+    standalone:
+      password: rd-internal-6KmdN
+      timeout: 10000
+      max-attempts: 5
+      codec: string.utf8
+      proxy-uri: redis://rd-2-internal-pre.brapp.com:6400
+    socketOptions:
+      connectTimeout: 3000
+      keepAlive:
+        enable: true

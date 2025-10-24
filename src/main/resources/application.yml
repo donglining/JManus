@@ -6,7 +6,7 @@ spring:
   application:
     name: aurora-core
   profiles:
-    active: ${CONF_ENV:dev}
+    active: @profiles.active@
   main:
     allow-circular-references: true
     lazy-initialization: false
