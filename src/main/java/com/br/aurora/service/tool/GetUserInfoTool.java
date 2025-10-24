@@ -82,19 +82,19 @@ public class GetUserInfoTool extends ReasoningTool<GetUserInfoTool.Input> {
             
             // 构建用户信息摘要（JSON格式）
             Map<String, Object> userInfo = new HashMap<>();
-            userInfo.put("姓名", userContext.getUserName());
-            userInfo.put("工号", userContext.getJobNumber());
-            userInfo.put("部门", userContext.getUserDepartment());
-            userInfo.put("部门全路径", userContext.getWholeName());
-            userInfo.put("职位", userContext.getUserRole());
-            userInfo.put("入职时间", userContext.getEntryTime());
-            userInfo.put("转正时间", userContext.getPositiveDate());
-            userInfo.put("直属上级", userContext.getSuperiorName());
-            userInfo.put("上级casId", userContext.getSuperiorCasId());
-            userInfo.put("公司", userContext.getCurCompany());
-            userInfo.put("基地", userContext.getBase());
-            userInfo.put("员工类型", userContext.getType() == 2 ? "正式员工" : "其他");
-            userInfo.put("在职状态", userContext.getLeaveStatus() == 0 ? "在职" : "已离职");
+            userInfo.put("姓名", userContext.getUserName() != null ? userContext.getUserName() : "");
+            userInfo.put("工号", userContext.getJobNumber() != null ? userContext.getJobNumber() : "");
+            userInfo.put("部门", userContext.getUserDepartment() != null ? userContext.getUserDepartment() : "");
+            userInfo.put("部门全路径", userContext.getWholeName() != null ? userContext.getWholeName() : "");
+            userInfo.put("职位", userContext.getUserRole() != null ? userContext.getUserRole() : "");
+            userInfo.put("入职时间", userContext.getEntryTime() != null ? userContext.getEntryTime() : "");
+            userInfo.put("转正时间", userContext.getPositiveDate() != null ? userContext.getPositiveDate() : "");
+            userInfo.put("直属上级", userContext.getSuperiorName() != null ? userContext.getSuperiorName() : "");
+            userInfo.put("上级casId", userContext.getSuperiorCasId() != null ? userContext.getSuperiorCasId() : "");
+            userInfo.put("公司", userContext.getCurCompany() != null ? userContext.getCurCompany() : "");
+            userInfo.put("基地", userContext.getBase() != null ? userContext.getBase() : "");
+            userInfo.put("员工类型", userContext.getTypeDesc());  // 使用 getTypeDesc() 方法，已处理 null
+            userInfo.put("在职状态", userContext.getLeaveStatusDesc());  // 使用 getLeaveStatusDesc() 方法，已处理 null
             
             String result = objectMapper.writeValueAsString(userInfo);
             log.info("[GetUserInfoTool] 用户信息查询成功，返回数据不通过SSE");
