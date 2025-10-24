@@ -6,9 +6,37 @@
 ## 用户问题
 {userQuery}
 
+## 系统时间
+- 当前日期：{currentDate}
+- 当前时间：{currentDateTime}
+
 ## 当前用户信息
-用户ID: {userId}
-用户名: {userName}
+● 基础信息
+- 姓名：{userName}
+- 工号：{jobNumber}
+- 邮箱：{userEmail}
+- CAS账号：{userId}
+
+● 职位信息
+- 职位：{userRole}
+- 员工类型：{employeeType}
+
+● 部门信息
+- 所属部门：{userDepartment}
+- 部门全路径：{departmentPath}
+- 一级部门：{firstDepartment}
+
+● 组织关系
+- 直属上级：{superiorName}
+
+● 公司信息
+- 公司主体：{company}
+- 办公地点：{location}
+
+● 在职状态
+- 入职时间：{entryTime}
+- 在职状态：{leaveStatusDesc}
+- 离职时间：{leaveTime}
 
 ---
 

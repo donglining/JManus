@@ -24,6 +24,9 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.Executor;
 
@@ -90,11 +93,9 @@ public class ReasoningService {
             // 创建推理工具（传递 sessionId 以支持多会话隔离）
             List<ToolCallback> tools = createReasoningTools(userId, sessionId);
             
-            // 构建推理提示词
-            Map<String, Object> variables = new HashMap<>();
+            // 构建推理提示词 - 注入完整的用户上下文信息
+            Map<String, Object> variables = buildUserContextVariables(userContext);
             variables.put("userQuery", userQuery);
-            variables.put("userId", userId);
-            variables.put("userName", userContext != null ? userContext.getUserName() : "未知用户");
             
             // 渲染系统提示词
             String systemPrompt = promptService.renderPrompt("reasoning-agent", variables);
@@ -226,6 +227,63 @@ public class ReasoningService {
                 .inputSchema(tool.getParameters())
                 .inputType(tool.getInputType())
                 .build();
+    }
+    
+    /**
+     * 构建用户上下文变量 Map
+     * 参考 PromptBuilderService.buildUserContextVariables 的实现
+     * @param userContext 用户上下文
+     * @return 变量 Map
+     */
+    private Map<String, Object> buildUserContextVariables(UserContext userContext) {
+        Map<String, Object> variables = new HashMap<>();
+        
+        // 基础信息
+        variables.put("userId", userContext.getUserId());
+        variables.put("userName", userContext.getUserName());
+        variables.put("userEmail", userContext.getUserEmail() != null ? userContext.getUserEmail() : "");
+        variables.put("jobNumber", userContext.getJobNumber() != null ? userContext.getJobNumber() : "");
+        
+        // 职位信息
+        variables.put("userRole", userContext.getUserRole() != null ? userContext.getUserRole() : "");
+        variables.put("employeeType", userContext.getTypeDesc());
+        
+        // 部门信息
+        variables.put("userDepartment", userContext.getUserDepartment() != null ? userContext.getUserDepartment() : "");
+        variables.put("departmentPath", userContext.getWholeName() != null ? userContext.getWholeName() : "");
+        variables.put("firstDepartment", userContext.getFirstDepOaName() != null ? userContext.getFirstDepOaName() : "");
+        
+        // 上级信息
+        variables.put("superiorName", userContext.getSuperiorName() != null ? userContext.getSuperiorName() : "");
+        
+        // 公司信息
+        variables.put("company", userContext.getCurCompany() != null ? userContext.getCurCompany() : "");
+        variables.put("location", userContext.getBase() != null ? userContext.getBase() : "");
+        
+        // 员工状态信息
+        variables.put("entryTime", userContext.getEntryTime() != null ? userContext.getEntryTime() : "");
+        variables.put("leaveStatusDesc", userContext.getLeaveStatusDesc());
+        variables.put("leaveTime", userContext.getLeaveTime() != null ? userContext.getLeaveTime() : "");
+        
+        // 系统时间信息
+        variables.put("currentDate", getCurrentDate());
+        variables.put("currentDateTime", getCurrentDateTime());
+        
+        return variables;
+    }
+    
+    /**
+     * 获取当前日期（格式：yyyy年MM月dd日）
+     */
+    private String getCurrentDate() {
+        return LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy年MM月dd日"));
+    }
+    
+    /**
+     * 获取当前时间（格式：yyyy年MM月dd日 HH:mm:ss）
+     */
+    private String getCurrentDateTime() {
+        return LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy年MM月dd日 HH:mm:ss"));
     }
 }
 

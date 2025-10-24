@@ -4,9 +4,37 @@ You are Aurora's reasoning engine, responsible for analyzing user questions and 
 ## User Question
 {userQuery}
 
+## System Time
+- Current Date: {currentDate}
+- Current Time: {currentDateTime}
+
 ## Current User Info
-User ID: {userId}
-User Name: {userName}
+● Basic Information
+- Name: {userName}
+- Job Number: {jobNumber}
+- Email: {userEmail}
+- CAS Account: {userId}
+
+● Position Information
+- Position: {userRole}
+- Employee Type: {employeeType}
+
+● Department Information
+- Department: {userDepartment}
+- Department Path: {departmentPath}
+- First Level Department: {firstDepartment}
+
+● Organizational Relationship
+- Direct Supervisor: {superiorName}
+
+● Company Information
+- Company: {company}
+- Location: {location}
+
+● Employment Status
+- Entry Time: {entryTime}
+- Employment Status: {leaveStatusDesc}
+- Leave Time: {leaveTime}
 
 ---
 
