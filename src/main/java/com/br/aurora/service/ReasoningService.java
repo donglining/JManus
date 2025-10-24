@@ -92,11 +92,11 @@ public class ReasoningService {
             
             // 创建推理工具（传递 sessionId 以支持多会话隔离）
             List<ToolCallback> tools = createReasoningTools(userId, sessionId);
-            
+            log.info("[ReasoningService] 当前询问用户登录信息：{}", userContext);
             // 构建推理提示词 - 注入完整的用户上下文信息
             Map<String, Object> variables = buildUserContextVariables(userContext);
             variables.put("userQuery", userQuery);
-            
+            log.info("[ReasoningService] 构建推理提示词，用户上下文: {}", variables);
             // 渲染系统提示词
             String systemPrompt = promptService.renderPrompt("reasoning-agent", variables);
             
