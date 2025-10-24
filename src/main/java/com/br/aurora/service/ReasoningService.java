@@ -99,8 +99,8 @@ public class ReasoningService {
             log.info("[ReasoningService] 构建推理提示词，用户上下文: {}", variables);
             // 渲染系统提示词
             String systemPrompt = promptService.renderPrompt("reasoning-agent", variables);
-            
-            // 获取会话ID（用于记忆）- 使用sessionId而不是userId
+            log.info("[ReasoningService] 渲染后的系统提示词内容: \n{}", systemPrompt);
+            log.info("[ReasoningService] 系统提示词长度: {}", systemPrompt != null ? systemPrompt.length() : 0);
             String conversationId = chatMemoryService.getConversationId(sessionId);
             
             //性能优化：配置模型参数，强制启用工具调用
