@@ -11,7 +11,7 @@ spring:
       mysql:
         enabled: true
 rocketmq:
-  name-server: 192.168.161.109:9876;192.168.161.110:9876  # NameServer 地址
+  name-server: rocketmq1-zw-proxy01.brapp.com:9876;rocketmq1-zw-proxy02.brapp.com:9876;rocketmq1-zw-proxy03.brapp.com:9876  # NameServer 地址
   producer:
     group: aurora-proxy-producer-group   # 生产者组名
 
