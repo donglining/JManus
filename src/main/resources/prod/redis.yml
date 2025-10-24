@@ -1,11 +1,14 @@
 spring:
   redis:
+    etcdEndpoint: http://etcd-speed-01.brapp.com:23790,http://etcd-speed-02.brapp.com:23790,http://etcd-speed-03.brapp.com:23790
     standalone:
       password: 2_rd-internal_kCpKDdQd9Zu
-      timeout: 10000
-      max-attempts: 5
-      codec: string.utf8
+      timeout: 1000
+      max-attempts: 1
+      codec: bytes
       proxy-uri: redis://rd-2-internal.brapp.com:6403
+      gray-proxy-uri: redis://rd-2-internal.brapp.com:7403
+      proxy-id: camellia-rd
     socketOptions:
       connectTimeout: 3000
       keepAlive:
