@@ -6,7 +6,7 @@ spring:
   application:
     name: aurora-core
   profiles:
-    active: @profiles.active@
+    active: dev
   main:
     allow-circular-references: true
     lazy-initialization: false
@@ -18,31 +18,78 @@ spring:
       max-request-size: 6442450944
       enabled: true
       file-size-threshold: 2048
-  # Hikari Configuration
+  # Dev 环境数据库配置
   datasource:
+    url: jdbc:mysql://192.168.162.193:3306/penguin?serverTimezone=UTC&useUnicode=true&characterEncoding=utf8
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: u_rdj_penguin
+    password: HhnHr7ucnpT8nXkxracy
     hikari:
       maximum-pool-size: 20
       minimum-idle: 5
       connection-timeout: 30000
       idle-timeout: 600000
       max-lifetime: 1800000
-      pool-name: Spring-AI-Alibaba-JManus-${spring.profiles.active}-Pool
+      pool-name: Spring-AI-Alibaba-JManus-dev-Pool
       connection-test-query: SELECT 1
       validation-timeout: 5000
       leak-detection-threshold: 60000
   # JPA Configuration
   jpa:
+    database-platform: org.hibernate.dialect.MySQLDialect
+    hibernate:
+      ddl-auto: update
     show-sql: false
     properties:
       hibernate:
         format_sql: true
-
   # Spring AI 配置
   ai:
     # 禁用 Spring AI 的自动配置，避免 ChatModel 相关错误
     autoconfigure:
       exclude:
         - org.springframework.ai.model.chat.client.autoconfigure.ChatClientAutoConfiguration
+    memory:
+      mysql:
+        enabled: true
+
+# RocketMQ 配置
+rocketmq:
+  name-server: 192.168.161.109:9876;192.168.161.110:9876
+  producer:
+    group: aurora-proxy-producer-group
+
+# 代理配置
+proxy:
+  enabled: true
+  host: squid-proxy-pre.brapp.com
+  port: 3128
+  schema: http
+  username: spehr
+  password: Pm82kkaU
+  nonProxyHosts: localhost|127.0.0.1|*.brapp.com|10.*|192.168.*|*.100credit.cn
+
+# 赛博坦知识库配置
+cybertron:
+  websocket:
+    url: wss://www.cybotstar.cn/openapi/v1/ws/dialog/
+  robot:
+    key: 13TDs9jmvR793QpUJuBCQ%2BBqpng%3D
+    token: MTc2MTAzMzc2MjkyOApMTWh6ampLZnFYMW9vRGNjTEcrQVdVOUM4Yjg9
+  segment:
+    code: 1234567879
+  timeout: 30
+
+# 钉钉配置
+dingtalk:
+  clientId: dingsfhbfp9sidg0njik
+  clientSecret: DJvvkbRb0WNZqitC6BlkeU6El6a_X2_xyYOlkGQazg_GeW9lF4rDh3RCbCLs88DT
+
+# EHR 配置
+ehr:
+  starter:
+    url: https://recruit-pre.100credit.cn
+    token: eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJleHAiOjQxMDI0MTYwMDB9.BUvGSyn3ds3ivc1dAya6-oTZC5PlJtJdZ9cUudRZfBGh3E5WKKtG_M0Qfw_BBm1PKRbUYNX7vZo8OwDzyLS0lQ
 
 # 日志配置
 logging:
@@ -61,38 +108,23 @@ logging:
 manus:
   plan:
     polling:
-      # 是否启用轮询
       enable-polling: true
-      # 最大轮询次数
       max-attempts: 60
-      # 轮询间隔（毫秒）
       poll-interval: 2000
-      # 连接超时时间（毫秒）
       connect-timeout: 5000
-      # 读取超时时间（毫秒）
       read-timeout: 10000
-      # 指数退避基础延迟（毫秒）
       base-backoff-delay: 1000
-      # 最大退避延迟（毫秒）
       max-backoff-delay: 10000
-
-  # 文件上传配置
   file-upload:
-    # 最大文件大小（字节）1GB
     max-file-size: 1073741824
-    # 每次上传最大文件数
     max-files-per-upload: 10
-    # 上传文件存储目录名
     upload-directory: uploaded_files
-    # 文件类型验证策略：code (代码配置) 或 config (配置文件)
     validation-strategy: code
 
 namespace:
   value: default
 
 agent:
-  # Initialize save agent on startup
   init: true
-  # Serialize: fastjson | jackson
   serialize: jackson
 

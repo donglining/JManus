@@ -1,0 +1,123 @@
+server:
+  port: 18080
+spring:
+  config:
+    import: classpath:application-database-tool.yml
+  application:
+    name: aurora-core
+  profiles:
+    active: pre
+  main:
+    allow-circular-references: true
+    lazy-initialization: false
+  aop:
+    proxy-target-class: true
+  servlet:
+    multipart:
+      max-file-size: 1073741824
+      max-request-size: 6442450944
+      enabled: true
+      file-size-threshold: 2048
+  # Pre 环境数据库配置
+  datasource:
+    url: jdbc:mysql://10.100.123.109:3306/penguin?serverTimezone=UTC&useUnicode=true&characterEncoding=utf8
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: u_rdj_penguin
+    password: zhUVXzYxuhhfS6tEu5ew
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      pool-name: Spring-AI-Alibaba-JManus-pre-Pool
+      connection-test-query: SELECT 1
+      validation-timeout: 5000
+      leak-detection-threshold: 60000
+  # JPA Configuration
+  jpa:
+    database-platform: org.hibernate.dialect.MySQLDialect
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+  # Spring AI 配置
+  ai:
+    # 禁用 Spring AI 的自动配置，避免 ChatModel 相关错误
+    autoconfigure:
+      exclude:
+        - org.springframework.ai.model.chat.client.autoconfigure.ChatClientAutoConfiguration
+    memory:
+      mysql:
+        enabled: true
+
+# RocketMQ 配置
+rocketmq:
+  name-server: 192.168.161.109:9876;192.168.161.110:9876
+  producer:
+    group: aurora-proxy-producer-group
+
+# 代理配置
+proxy:
+  enabled: true
+  host: squid-proxy-pre.brapp.com
+  port: 3128
+  schema: http
+  username: spehr
+  password: Pm82kkaU
+  nonProxyHosts: localhost|127.0.0.1|*.brapp.com|10.*|192.168.*|*.100credit.cn
+
+# 赛博坦知识库配置
+cybertron:
+  websocket:
+    url: wss://saibotan.100credit.cn/openapi/v1/ws/dialog/
+  robot:
+    key: 13TDs9jmvR793QpUJuBCQ%2BBqpng%3D
+    token: MTc2MTAzMzc2MjkyOApMTWh6ampLZnFYMW9vRGNjTEcrQVdVOUM4Yjg9
+  segment:
+    code: 123456787
+  timeout: 30
+
+# EHR 配置
+ehr:
+  starter:
+    url: https://recruit-pre.100credit.cn
+    token: eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJleHAiOjQxMDI0MTYwMDB9.BUvGSyn3ds3ivc1dAya6-oTZC5PlJtJdZ9cUudRZfBGh3E5WKKtG_M0Qfw_BBm1PKRbUYNX7vZo8OwDzyLS0lQ
+
+# 日志配置
+logging:
+  file:
+    name: ./logs/info.log
+  level:
+    root: INFO
+    com.alibaba.cloud.ai.example.manus.inhouse.registry.McpToolRegistry: INFO
+    com.alibaba.cloud.ai.example.manus.tool: DEBUG
+    com.alibaba.cloud.ai.example.manus.inhouse.tool: DEBUG
+    com.alibaba.cloud.ai.manus.agent: DEBUG
+    com.alibaba.cloud.ai.manus.llm: DEBUG
+    org.springframework.web.reactive.function.client: DEBUG
+
+# 计划轮询配置
+manus:
+  plan:
+    polling:
+      enable-polling: true
+      max-attempts: 60
+      poll-interval: 2000
+      connect-timeout: 5000
+      read-timeout: 10000
+      base-backoff-delay: 1000
+      max-backoff-delay: 10000
+  file-upload:
+    max-file-size: 1073741824
+    max-files-per-upload: 10
+    upload-directory: uploaded_files
+    validation-strategy: code
+
+namespace:
+  value: default
+
+agent:
+  init: true
+  serialize: jackson
+
