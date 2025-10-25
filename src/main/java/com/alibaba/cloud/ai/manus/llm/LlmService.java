@@ -100,6 +100,12 @@ public class LlmService implements JmanusListener<ModelChangeEvent> {
 	@Autowired
 	private DynamicModelRepository dynamicModelRepository;
 
+	@Autowired(required = false)
+	private com.br.aurora.config.ProxyConfiguration proxyConfiguration;
+
+	@Autowired(required = false)
+	private reactor.netty.resources.ConnectionProvider connectionProvider;
+
 	@Autowired
 	private ChatMemoryRepository chatMemoryRepository;
 
@@ -399,17 +405,26 @@ public class LlmService implements JmanusListener<ModelChangeEvent> {
 	 */
 	private WebClient.Builder createEnhancedWebClientBuilder(WebClient.Builder webClientBuilder,
 			DynamicModelEntity dynamicModelEntity) {
-		// Use DNS-cached WebClient if available, otherwise use enhanced builder
+		// Priority: ProxyConfiguration factory > DNS-cached WebClient > fallback
 		WebClient.Builder enhancedWebClientBuilder;
-		if (webClientWithDnsCache != null) {
-			log.info("Using DNS-cached WebClient for model: {}", dynamicModelEntity.getModelName());
+		
+		if (proxyConfiguration != null && connectionProvider != null) {
+			// ✅ Best: Use ProxyConfiguration factory method to create fresh WebClient.Builder with proxy
+			log.info("✅ Creating fresh WebClient.Builder with proxy for model: {}", dynamicModelEntity.getModelName());
+			enhancedWebClientBuilder = proxyConfiguration.createWebClientBuilderWithProxy(connectionProvider)
+				.codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(10 * 1024 * 1024))
+				.filter((request, next) -> next.exchange(request).timeout(Duration.ofMinutes(10)));
+		}
+		else if (webClientWithDnsCache != null) {
+			// Second choice: DNS-cached WebClient (may not have proxy for external APIs)
+			log.warn("⚠️  Using DNS-cached WebClient for model: {} (proxy may not work)", dynamicModelEntity.getModelName());
 			enhancedWebClientBuilder = webClientWithDnsCache.mutate();
 		}
 		else {
-			log.warn("DNS-cached WebClient not available, using default WebClient builder");
+			// ❌ Fallback: clone() does NOT copy clientConnector (proxy will be lost!)
+			log.error("❌ ProxyConfiguration not available, using WebClient.Builder.clone() (NO PROXY!)");
 			enhancedWebClientBuilder = webClientBuilder.clone()
-				// Add 5 minutes default timeout setting
-				.codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(10 * 1024 * 1024)) // 10MB
+				.codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(10 * 1024 * 1024))
 				.filter((request, next) -> next.exchange(request).timeout(Duration.ofMinutes(10)));
 		}
 		return enhancedWebClientBuilder;

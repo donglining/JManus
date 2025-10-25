@@ -38,18 +38,22 @@ public class CybertronConfig {
     
     /**
      * 创建 WebSocket 连接池
+     * 
+     * 注意：ProxyConfiguration 的 proxySystemPropertiesConfigurer 通过 @DependsOn("connectionPool")
+     * 确保在此 Bean 之后初始化，因此初始化时 JVM 还没有代理设置，Cybertron 会直连
      */
     @Bean
     public ConnectionPool connectionPool() {
-        log.info("🔌 正在初始化赛博坦 WebSocket 连接池...");
+        log.info("🔌 正在初始化赛博坦 WebSocket 连接池（优先级高于代理配置）...");
         log.info("📡 WebSocket URL: {}", websocketUrl);
         
+        // 此时 JVM 代理还未设置，OkHttp 会直连
         PoolConfig config = new PoolConfig(websocketUrl);
         // 禁用 JMX 以避免 MBean 注册冲突
         config.setJmxEnabled(false);
         connectionPool = new ConnectionPool(config);
         
-        log.info("✅ 赛博坦 WebSocket 连接池初始化完成");
+        log.info("✅ 赛博坦 WebSocket 连接池初始化完成（直连，代理稍后配置）");
         return connectionPool;
     }
     

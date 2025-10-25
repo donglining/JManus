@@ -57,12 +57,20 @@ public class ProxyConfiguration {
     @Primary
     public WebClient.Builder webClientBuilder(ConnectionProvider connectionProvider) {
         log.info("Configuring WebClient with Reactor Netty proxy support");
+        return createWebClientBuilderWithProxy(connectionProvider);
+    }
 
+    /**
+     * 公共工厂方法：创建带代理配置的 WebClient.Builder
+     * 用于需要动态创建 WebClient.Builder 的场景（如 LlmService）
+     * 
+     * @param connectionProvider 连接提供者
+     * @return 配置了代理的 WebClient.Builder
+     */
+    public WebClient.Builder createWebClientBuilderWithProxy(ConnectionProvider connectionProvider) {
         if (proxyProperties.isEnabled() && proxyProperties.getHost() != null) {
-            log.info("✅ Configuring WebClient with proxy: {}:{} (auth: {})",
-                    proxyProperties.getHost(),
-                    proxyProperties.getPort(),
-                    proxyProperties.getUsername() != null ? "YES" : "NO");
+            log.debug("✅ Creating WebClient.Builder with proxy: {}:{}", 
+                    proxyProperties.getHost(), proxyProperties.getPort());
 
             // 创建HttpClient并配置代理，使用共享的 ConnectionProvider
             HttpClient httpClient = HttpClient.create(connectionProvider)
@@ -82,7 +90,7 @@ public class ProxyConfiguration {
                         if (proxyProperties.getUsername() != null && !proxyProperties.getUsername().trim().isEmpty()) {
                             String password = proxyProperties.getPassword() != null ? proxyProperties.getPassword() : "";
                             proxyBuilder.username(proxyProperties.getUsername()).password(s -> password);
-                            log.info("🔐 WebClient proxy authentication configured for user: {}", proxyProperties.getUsername());
+                            log.debug("🔐 WebClient proxy authentication configured for user: {}", proxyProperties.getUsername());
                         }
 
                         // 配置 nonProxyHosts（白名单）
@@ -95,7 +103,7 @@ public class ProxyConfiguration {
                                 .map(s -> s.replace(".", "\\.").replace("*", ".*"))
                                 .collect(java.util.stream.Collectors.joining("|"));
                             proxyBuilder.nonProxyHosts(nonProxyHostsRegex);
-                            log.info("✅ WebClient nonProxyHosts configured (regex): {}", nonProxyHostsRegex);
+                            log.debug("✅ WebClient nonProxyHosts configured (regex): {}", nonProxyHostsRegex);
                         }
                     })
                     // 配置优雅关闭，避免 EventExecutor terminated 错误
@@ -121,7 +129,7 @@ public class ProxyConfiguration {
                     .clientConnector(connector)
                     .codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(10 * 1024 * 1024)); // 10MB
         } else {
-            log.info("🔄 WebClient using direct connection (no proxy)");
+            log.debug("🔄 WebClient using direct connection (no proxy)");
             // 即使不使用代理，也配置共享的 ConnectionProvider
             HttpClient httpClient = HttpClient.create(connectionProvider)
                     .responseTimeout(Duration.ofSeconds(60))
@@ -165,8 +173,12 @@ public class ProxyConfiguration {
 
     /**
      * 配置JVM系统属性（用于RestTemplate代理）
+     * 
+     * 重要：必须在 CybertronConfig.connectionPool 之后初始化
+     * 因为 Cybertron 使用 OkHttp WebSocket，会读取 JVM 代理设置但不支持 nonProxyHosts
      */
     @Bean
+    @org.springframework.context.annotation.DependsOn("connectionPool")
     public ProxySystemPropertiesConfigurer proxySystemPropertiesConfigurer() {
         return new ProxySystemPropertiesConfigurer(proxyProperties);
     }
