@@ -17,7 +17,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
     // 通用的url排除，多数拦截器不关注
     private static final String[] EXCLUDE_URL_ARRAY = new String[] { "/favicon.ico", "/doc.html", "/swagger-ui.html",
             "/swagger-resources/**", "/v2/api-docs/**", "/v3/api-docs/**", "/webjars/**", "/ping**",
-            "/api/websocket/**", "/api/swagger/**", "api/test/**", "/api/rpc/task/**" };
+            "/api/websocket/**", "/api/swagger/**", "/api/test/**", "/api/rpc/task/**" };
 
     // 登录相关排除路径
     private static final String[] LOGIN_EXCLUDE_URL_ARRAY = new String[] { "/api/v1/user/login", // 用户登录接口
