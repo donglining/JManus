@@ -165,11 +165,16 @@ public class ProxyTestController {
         if (response.contains("DNS解析失败") || response.contains("UnknownHostException")) {
             return false;
         }
-        // HTTP 状态码、连接超时、连接拒绝等通常意味着使用了代理
+        // HTTP 状态码（包括 404, 401 等）说明请求已到达服务器，证明使用了代理
+        if (response.contains("HTTP") || response.contains("Not Found") || 
+            response.contains("Unauthorized") || response.contains("Forbidden") ||
+            response.contains("Bad Gateway") || response.contains("Service Unavailable")) {
+            return true;
+        }
+        // 连接超时、连接拒绝等通常意味着使用了代理但连接有问题
         return response.startsWith("SUCCESS") || 
                response.contains("Timeout") || 
-               response.contains("ConnectionRefused") ||
-               response.contains("HTTP");
+               response.contains("ConnectionRefused");
     }
 
     /**
@@ -180,16 +185,22 @@ public class ProxyTestController {
             return "❌ DNS解析失败，说明未使用代理且服务器无外网权限";
         } else if (response.startsWith("SUCCESS")) {
             if (type.equals("外网API")) {
-                return "✅ 访问成功，可能通过代理访问外网API";
+                return "✅ 访问成功（HTTP 200），已通过代理访问外网API";
             } else {
-                return "✅ 访问成功，内网服务直连";
+                return "✅ 访问成功（HTTP 200），内网服务直连";
             }
+        } else if (response.contains("Not Found") || response.contains("404")) {
+            return "✅ HTTP 404 - 已通过代理到达服务器（端点不存在是正常的，因为用的是 HEAD 请求根路径）";
+        } else if (response.contains("Unauthorized") || response.contains("401")) {
+            return "✅ HTTP 401 - 已通过代理到达服务器（需要认证是正常的，因为未提供 API Key）";
+        } else if (response.contains("Forbidden") || response.contains("403")) {
+            return "✅ HTTP 403 - 已通过代理到达服务器（访问被拒绝）";
         } else if (response.contains("Timeout")) {
             return "⚠️  连接超时，可能代理配置有问题或目标服务器不可达";
         } else if (response.contains("ConnectionRefused")) {
             return "⚠️  连接被拒绝，可能是代理服务器拒绝连接";
         } else {
-            return "⚠️  其他错误: " + response;
+            return "⚠️  其他响应: " + response;
         }
     }
 
