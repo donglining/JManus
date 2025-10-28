@@ -19,11 +19,11 @@ import com.alibaba.cloud.ai.manus.config.ManusProperties;
 import com.alibaba.cloud.ai.manus.event.JmanusEventPublisher;
 import com.alibaba.cloud.ai.manus.llm.LlmService;
 import com.alibaba.cloud.ai.manus.llm.StreamingResponseHandler;
-import com.alibaba.cloud.ai.manus.model.entity.DynamicModelEntity;
 import com.alibaba.cloud.ai.manus.planning.PlanningFactory.ToolCallBackContext;
 import com.alibaba.cloud.ai.manus.prompt.service.PromptService;
 import com.alibaba.cloud.ai.manus.recorder.service.PlanExecutionRecorder;
 import com.alibaba.cloud.ai.manus.runtime.entity.vo.ExecutionStep;
+import com.alibaba.cloud.ai.manus.runtime.service.AgentInterruptionHelper;
 import com.alibaba.cloud.ai.manus.runtime.service.PlanIdDispatcher;
 import com.alibaba.cloud.ai.manus.runtime.service.UserInputService;
 import com.alibaba.cloud.ai.manus.tool.TerminableTool;
@@ -70,11 +70,12 @@ public class ConfigurableDynaAgent extends DynamicAgent {
 			ManusProperties manusProperties, String name, String description, String nextStepPrompt,
 			List<String> availableToolKeys, ToolCallingManager toolCallingManager,
 			Map<String, Object> initialAgentSetting, UserInputService userInputService, PromptService promptService,
-			DynamicModelEntity model, StreamingResponseHandler streamingResponseHandler, ExecutionStep step,
-			PlanIdDispatcher planIdDispatcher, JmanusEventPublisher jmanusEventPublisher) {
+			String modelName, StreamingResponseHandler streamingResponseHandler, ExecutionStep step,
+			PlanIdDispatcher planIdDispatcher, JmanusEventPublisher jmanusEventPublisher,
+			AgentInterruptionHelper agentInterruptionHelper) {
 		super(llmService, planExecutionRecorder, manusProperties, name, description, nextStepPrompt, availableToolKeys,
-				toolCallingManager, initialAgentSetting, userInputService, promptService, model,
-				streamingResponseHandler, step, planIdDispatcher, jmanusEventPublisher);
+				toolCallingManager, initialAgentSetting, userInputService, promptService, modelName,
+				streamingResponseHandler, step, planIdDispatcher, jmanusEventPublisher, agentInterruptionHelper);
 	}
 
 	/**

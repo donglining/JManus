@@ -43,8 +43,6 @@ public class PlanningCoordinator {
 
 	private static final Logger log = LoggerFactory.getLogger(PlanningCoordinator.class);
 
-	private final PlanningFactory planningFactory;
-
 	private final PlanExecutorFactory planExecutorFactory;
 
 	private final PlanFinalizer planFinalizer;
@@ -58,7 +56,6 @@ public class PlanningCoordinator {
 	@Autowired
 	public PlanningCoordinator(PlanningFactory planningFactory, PlanExecutorFactory planExecutorFactory,
 			PlanFinalizer planFinalizer, MemoryService memoryService) {
-		this.planningFactory = planningFactory;
 		this.planExecutorFactory = planExecutorFactory;
 		this.planFinalizer = planFinalizer;
 		this.memoryService = memoryService;

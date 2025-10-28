@@ -48,7 +48,6 @@ import org.springframework.web.client.RestClient;
 import com.alibaba.cloud.ai.manus.agent.ToolCallbackProvider;
 import com.alibaba.cloud.ai.manus.config.ManusProperties;
 import com.alibaba.cloud.ai.manus.cron.service.CronService;
-import com.alibaba.cloud.ai.manus.agent.entity.DynamicAgentEntity;
 import com.alibaba.cloud.ai.manus.agent.service.AgentService;
 import com.alibaba.cloud.ai.manus.llm.LlmService;
 import com.alibaba.cloud.ai.manus.llm.StreamingResponseHandler;
@@ -56,12 +55,12 @@ import com.alibaba.cloud.ai.manus.mcp.model.vo.McpServiceEntity;
 import com.alibaba.cloud.ai.manus.mcp.model.vo.McpTool;
 import com.alibaba.cloud.ai.manus.mcp.service.McpService;
 import com.alibaba.cloud.ai.manus.mcp.service.McpStateHolderService;
-import com.alibaba.cloud.ai.manus.planning.service.PlanCreator;
 import com.alibaba.cloud.ai.manus.planning.service.PlanFinalizer;
-import com.alibaba.cloud.ai.manus.planning.service.IPlanCreator;
-import com.alibaba.cloud.ai.manus.planning.service.DynamicAgentPlanCreator;
 import com.alibaba.cloud.ai.manus.prompt.service.PromptService;
 import com.alibaba.cloud.ai.manus.recorder.service.PlanExecutionRecorder;
+import com.alibaba.cloud.ai.manus.tool.FormInputTool;
+import com.alibaba.cloud.ai.manus.tool.TerminateTool;
+import com.alibaba.cloud.ai.manus.tool.ToolCallBiFunctionDef;
 import com.alibaba.cloud.ai.manus.tool.bash.Bash;
 import com.alibaba.cloud.ai.manus.tool.browser.BrowserUseTool;
 import com.alibaba.cloud.ai.manus.tool.browser.ChromeDriverService;
@@ -85,6 +84,7 @@ import com.alibaba.cloud.ai.manus.tool.jsxGenerator.JsxGeneratorOperator;
 import com.alibaba.cloud.ai.manus.tool.excelProcessor.IExcelProcessingService;
 import com.alibaba.cloud.ai.manus.tool.convertToMarkdown.MarkdownConverterTool;
 import com.alibaba.cloud.ai.manus.tool.convertToMarkdown.PdfOcrProcessor;
+import com.alibaba.cloud.ai.manus.tool.convertToMarkdown.ImageOcrProcessor;
 import com.alibaba.cloud.ai.manus.runtime.executor.ImageRecognitionExecutorPool;
 import com.alibaba.cloud.ai.manus.subplan.service.SubplanToolService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -112,8 +112,6 @@ public class PlanningFactory {
 	private final DataSourceService dataSourceService;
 
 	private final TableProcessingService tableProcessingService;
-
-	private final IExcelProcessingService excelProcessingService;
 
 	private final static Logger log = LoggerFactory.getLogger(PlanningFactory.class);
 
@@ -146,9 +144,11 @@ public class PlanningFactory {
 	@Autowired
 	private SubplanToolService subplanToolService;
 
+	@SuppressWarnings("unused")
 	@Autowired
 	private AgentService agentService;
 
+	@SuppressWarnings("unused")
 	@Autowired
 	private PptGeneratorOperator pptGeneratorOperator;
 
@@ -158,9 +158,11 @@ public class PlanningFactory {
 	@Value("${agent.init}")
 	private Boolean agentInit = true;
 
+	@SuppressWarnings("unused")
 	@Autowired
 	private JsxGeneratorOperator jsxGeneratorOperator;
 
+	@SuppressWarnings("unused")
 	@Autowired
 	private ApplicationContext applicationContext;
 
@@ -178,28 +180,6 @@ public class PlanningFactory {
 		this.unifiedDirectoryManager = unifiedDirectoryManager;
 		this.dataSourceService = dataSourceService;
 		this.tableProcessingService = tableProcessingService;
-		this.excelProcessingService = excelProcessingService;
-	}
-
-	/**
-	 * Create a plan creator based on plan type
-	 * @param planType the type of plan to create ("dynamic_agent" for dynamic agent
-	 * plans, any other value for standard plans)
-	 * @return configured plan creator instance
-	 */
-	public IPlanCreator createPlanCreator(String planType) {
-		if ("dynamic_agent".equals(planType)) {
-			DynamicAgentPlanningTool dynamicAgentPlanningTool = new DynamicAgentPlanningTool();
-			return new DynamicAgentPlanCreator(llmService, dynamicAgentPlanningTool, recorder, promptService,
-					manusProperties, streamingResponseHandler, agentService);
-		}
-		else {
-			// Get all dynamic agents from the database for simple plans
-			List<DynamicAgentEntity> agentEntities = agentService.getAllAgents();
-			PlanningToolInterface planningTool = new PlanningTool();
-			return new PlanCreator(agentEntities, llmService, planningTool, recorder, promptService, manusProperties,
-					streamingResponseHandler);
-		}
 	}
 
 	/**
@@ -277,9 +257,11 @@ public class PlanningFactory {
 
 			}
 			toolDefinitions.add(new CronTool(cronService, objectMapper));
-			toolDefinitions
-				.add(new MarkdownConverterTool(unifiedDirectoryManager, new PdfOcrProcessor(unifiedDirectoryManager,
-						llmService, manusProperties, new ImageRecognitionExecutorPool(manusProperties))));
+			toolDefinitions.add(new MarkdownConverterTool(unifiedDirectoryManager,
+					new PdfOcrProcessor(unifiedDirectoryManager, llmService, manusProperties,
+							new ImageRecognitionExecutorPool(manusProperties)),
+					new ImageOcrProcessor(unifiedDirectoryManager, llmService, manusProperties,
+							new ImageRecognitionExecutorPool(manusProperties))));
 			// toolDefinitions.add(new ExcelProcessorTool(excelProcessingService));
 		}
 		else {
@@ -335,6 +317,7 @@ public class PlanningFactory {
 		return toolCallbackMap;
 	}
 
+	@SuppressWarnings("deprecation")
 	@Bean
 	public RestClient.Builder createRestClient() {
 		// Create RequestConfig and set the timeout (10 minutes for all timeouts)
